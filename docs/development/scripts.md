@@ -76,9 +76,10 @@ curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/
 ```bash
 ./scripts/build.sh                    # → bin/opentmd（version=dev）
 ./scripts/build.sh --vet --test       # 先 vet + 测试
-./scripts/build.sh --all              # vet + test + CLI + VS Code 扩展
+./scripts/build.sh --all              # vet + test + CLI + VS Code + 文档站
+./scripts/build.sh --docs             # 构建 docs/site/dist
 VERSION=v0.1.0 ./scripts/build.sh --release   # 交叉编译 → dist/
-./scripts/build.sh --clean            # 删除 bin/、dist/、扩展 out/
+./scripts/build.sh --clean            # 删除 bin/、dist/、扩展 out/、文档站 dist/
 ```
 
 完整选项表、产物清单与 ldflags 说明见 [构建指南](build.md)。

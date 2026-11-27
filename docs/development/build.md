@@ -4,7 +4,7 @@
 
 - Go 1.22+（`go.mod` 声明 `toolchain go1.24.3`，版本更低时 Go 会自动下载工具链，需要网络）
 - Linux 或 macOS（交叉编译支持 darwin / windows）
-- 可选：Node.js + npm（仅 `--vscode`）
+- 可选：Node.js 18+ + npm（`--vscode` / `--docs` 需要）
 
 ## 快速构建
 
@@ -29,9 +29,10 @@
 | `--vet` | 构建前运行 `go vet ./...` |
 | `--tidy` | 构建前运行 `go mod tidy`（会修改 `go.mod`/`go.sum`，默认**不**执行） |
 | `-e, --vscode` | 编译 `extensions/vscode-opentmd` |
+| `--docs` | 构建 `docs/site` 静态站点 → `docs/site/dist/` |
 | `-r, --release` | 交叉编译发布包 → `dist/`（见下） |
-| `-a, --all` | `--vet` + `--test` + CLI + `--vscode` |
-| `--clean` | 删除 `bin/`、`dist/` 与扩展 `out/` |
+| `-a, --all` | `--vet` + `--test` + CLI + `--vscode` + `--docs` |
+| `--clean` | 删除 `bin/`、`dist/`、扩展 `out/` 与文档站 `dist/` |
 | `--no-strip` | 保留符号表（便于 pprof / 调试，等价 `NO_STRIP=1`） |
 | `-v, --verbose` | 回显执行的命令 |
 
@@ -39,8 +40,9 @@
 ./scripts/build.sh --test       # 构建前跑测试
 ./scripts/build.sh --vet --test # 先 vet 再测试
 ./scripts/build.sh --vscode     # 同时编译 VS Code 扩展
+./scripts/build.sh --docs       # 构建文档站
 ./scripts/build.sh --release    # 交叉编译 → dist/
-./scripts/build.sh --all        # vet + test + CLI + vscode
+./scripts/build.sh --all        # vet + test + CLI + vscode + docs
 ```
 
 > 构建日志输出到 stderr，stdout 保持干净，便于脚本管道消费。

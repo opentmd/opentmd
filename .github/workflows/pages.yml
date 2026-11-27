@@ -22,6 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history lets the site show real "last updated" dates.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -29,11 +32,30 @@ jobs:
           cache: npm
           cache-dependency-path: docs/site/package-lock.json
 
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
       - name: Install & build docs site
         working-directory: docs/site
         run: |
           npm ci 2>/dev/null || npm install
           npm run build
+
+      - name: Verify build output
+        working-directory: docs/site
+        run: |
+          test -f dist/index.html
+          test -f dist/zh/index.html
+          test -f dist/sitemap.xml
+          test -f dist/robots.txt
+          test -f dist/404.html
+          test -f dist/search-index.zh.json
+          test -f dist/install.sh
+          test -f dist/.well-known/security.txt
+          test -f dist/CNAME
+          grep -q "assets/social-card.png" dist/zh/index.html
+          grep -q "<urlset" dist/sitemap.xml
+          echo "docs site output OK"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

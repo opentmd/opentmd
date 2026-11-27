@@ -1,6 +1,13 @@
 # OpenTMD-Cli
 
-开源终端 AI 编码助手，Go 单二进制部署。
+[![CI](https://github.com/opentmd/opentmd-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/opentmd/opentmd-cli/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-www.opentmd.com-4fd1c5)](https://www.opentmd.com)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![npm](https://img.shields.io/npm/v/@opentmd/cli.svg)](https://www.npmjs.com/package/@opentmd/cli)
+[![Go 1.22+](https://img.shields.io/badge/go-1.22%2B-00ADD8.svg)](https://go.dev)
+
+开源终端 AI 编码助手，Go 单二进制部署。可接入任意 OpenAI 兼容模型，提供 TUI、
+Headless、Daemon、WebUI 与 VS Code 前端，以及 MCP、LSP、Skills、Hooks 等扩展能力。
 
 ## 快速开始
 
@@ -168,6 +175,17 @@ npm uninstall -g @opentmd/cli   # npm 用户
 | [构建指南](docs/development/build.md) · [脚本参考](docs/development/scripts.md) | 编译、测试、脚本参数 |
 | [测试指南](docs/development/testing.md) | 测试层次与约定 |
 | [DNS 配置](docs/site/DNS.md) | 自定义域名设置 |
+
+## 社区与治理
+
+| 文档 | 说明 |
+|------|------|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 开发、测试、PR 约定 |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | 社区行为准则 |
+| [SECURITY.md](SECURITY.md) | 漏洞私密报告与安全边界 |
+| [SUPPORT.md](SUPPORT.md) | 提问、反馈与支持渠道 |
+| [CHANGELOG.md](CHANGELOG.md) | 版本变更记录 |
+| [Discussions](https://github.com/opentmd/opentmd-cli/discussions) | 问答与经验分享 |
 
 ## 开发
 

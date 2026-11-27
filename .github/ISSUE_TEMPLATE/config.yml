@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 使用问题 / 想法 / 展示
+    url: https://github.com/opentmd/opentmd-cli/discussions
+    about: 适合讨论、问答与经验分享
+  - name: 安全漏洞（私密报告）
+    url: https://github.com/opentmd/opentmd-cli/security/advisories/new
+    about: 请勿公开披露漏洞细节
+  - name: 文档
+    url: https://www.opentmd.com/zh/index.html
+    about: 安装、使用、命令、配置与架构文档

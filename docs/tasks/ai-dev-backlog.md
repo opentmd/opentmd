@@ -41,6 +41,7 @@
 | ✅ IDE 扩展对齐 | VS Code 使用 `approval_id`/`call_id` 审批、`done.stop_reason`、LSP `unavailable`；契约文档与 golden 对齐 | `extensions/vscode-opentmd`、`docs/architecture/ide-extensions.md` |
 | ✅ 测试实体集中到 `tests/` | 81 个 `_test.go` 与 testdata 全部迁移为 `tests/` 实体 + 包内相对符号链接；CI/build 增加 layout 门禁 | `tests/`、`scripts/check-test-layout.sh` |
 | ✅ 文档与代码一致性回归门禁 | 新增 `check-docs-links.sh`：相对链接可达 + `docs/site/nav.json` 无漏登记；修正 README 工具表（补 `ast_grep` `pwsh` `list_skills` `open_file`）、tools.md 工具表与权限分级速查、usage/commands 斜杠命令补全（`/select` `/tools` `/todo` `/stop` `/quality` `/hooks` `/output` `/findings` `/recall` `/architecture` 等）、`/team` 并行实现写入 agent.md（原文档误记「未实现」）、i18n/telemetry 进入站点导航、daemon `/chat/permission` 端点与安装脚本 `OPENTMD_RELEASE_BASE/WEB` | `scripts/check-docs-links.sh`、`docs/user-guide/`、`docs/architecture/`、`docs/site/nav.json` |
+| ✅ 企业级文档站点 | 产品落地页、文档首页 hero、侧边栏/TOC/面包屑/上下页、编辑本页、搜索（权重+高亮+键盘）、主题切换、移动端抽屉、代码复制、社媒卡/OG/JSON-LD、sitemap/robots/404/security.txt、golden 式产物校验、CI docs/vscode job；`CNAME` 单域名修正 | `docs/site/`、`.github/workflows/`、`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`SUPPORT.md` |
 
 ## P1 — 近期（小而确定）
 

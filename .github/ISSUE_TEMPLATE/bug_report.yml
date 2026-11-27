@@ -1,0 +1,61 @@
+name: Bug report
+description: 报告可复现的问题
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请先移除日志中的 **API Key、token、私有路径和用户内容**。
+        安全漏洞请使用 Security Advisories 私密报告。
+  - type: textarea
+    id: what
+    attributes:
+      label: 问题描述
+      description: 发生了什么？期望是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. opentmd -C ./demo
+        2. 输入 ...
+        3. 看到 ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 输出 `opentmd --version`
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 平台
+      options: [Linux, macOS, Windows, WSL, 其他]
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider / 模型
+      placeholder: deepseek / deepseek-chat
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 截图
+      description: 可选；请脱敏
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索现有 issue
+          required: true
+        - label: 我已移除密钥与个人信息
+          required: true

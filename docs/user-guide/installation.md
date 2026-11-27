@@ -18,6 +18,10 @@
 > Windows 用户请使用下方的 **npm 全局安装** 或 **Go 直接编译**。
 
 ```bash
+# 推荐：文档站托管的短链接
+curl -fsSL https://www.opentmd.com/install.sh | bash
+
+# 或直接使用 GitHub 源
 curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/install.sh | bash
 ```
 

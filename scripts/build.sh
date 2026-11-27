@@ -48,6 +48,7 @@ DO_TEST=0
 DO_VET=0
 DO_TIDY=0
 DO_VSCODE=0
+DO_DOCS=0
 DO_RELEASE=0
 DO_CLEAN=0
 DO_CLI=1
@@ -83,8 +84,9 @@ Options:
       --vet        构建前运行 go vet ./...
       --tidy       构建前运行 go mod tidy（会修改 go.mod/go.sum，默认不做）
   -e, --vscode     编译 extensions/vscode-opentmd
+      --docs       构建 docs/site 静态站点
   -r, --release    交叉编译发布包 → dist/（tar.gz + sha256，与 CI 资产同名）
-  -a, --all        --vet + --test + CLI + --vscode
+  -a, --all        --vet + --test + CLI + --vscode + --docs
       --clean      删除 bin/ 与 dist/ 后退出
       --no-strip   保留符号表（便于 pprof / 调试）
   -v, --verbose    回显执行的命令
@@ -119,8 +121,9 @@ while [ $# -gt 0 ]; do
     --cover)      COVER_FILE="coverage.out"; DO_TEST=1 ;;
     --cover=*)    COVER_FILE="${1#*=}"; DO_TEST=1 ;;
     -e|--vscode)  DO_VSCODE=1 ;;
+    --docs)       DO_DOCS=1 ;;
     -r|--release) DO_RELEASE=1; DO_CLI=0 ;;
-    -a|--all)     DO_VET=1; DO_TEST=1; DO_VSCODE=1 ;;
+    -a|--all)     DO_VET=1; DO_TEST=1; DO_VSCODE=1; DO_DOCS=1 ;;
     --vet)        DO_VET=1 ;;
     --tidy)       DO_TIDY=1 ;;
     --clean)      DO_CLEAN=1 ;;
@@ -226,6 +229,27 @@ build_vscode() {
   ok "产物: ${ext}/out/extension.js"
 }
 
+build_docs() {
+  local site="${OPENTMD_ROOT}/docs/site"
+  [ -f "${site}/package.json" ] || die "文档站不存在: ${site}"
+  have npm || die "未找到 npm，--docs 需要 Node.js/npm"
+
+  step "构建文档站"
+  note "目录: ${site}"
+  (
+    cd "$site"
+    if [ -f package-lock.json ]; then
+      opentmd_run npm ci --no-audit --no-fund --silent || opentmd_run npm install --no-audit --no-fund --silent
+    else
+      opentmd_run npm install --no-audit --no-fund --silent
+    fi
+    opentmd_run npm run build
+  )
+  [ -f "${site}/dist/zh/index.html" ] || die "文档站未产出 dist/zh/index.html"
+  [ -f "${site}/dist/sitemap.xml" ] || die "文档站未产出 sitemap.xml"
+  ok "产物: ${site}/dist/"
+}
+
 # 发布：产物命名与 .github/workflows/release.yml 保持一致，
 # 便于本地验证 release.yml 与 install.sh 的下载契约。
 build_release() {
@@ -316,7 +340,12 @@ do_clean() {
     rm -rf "$ext_out"
     note "已删除 ${ext_out}"
   fi
-  ok "已删除 ${OUTPUT} 与 ${DIST}/"
+  local site_dist="${OPENTMD_ROOT}/docs/site/dist"
+  if [ -d "$site_dist" ]; then
+    rm -rf "$site_dist"
+    note "已删除 ${site_dist}"
+  fi
+  ok "已删除 ${OUTPUT}、${DIST}/ 与文档站 dist/"
 }
 
 main() {
@@ -339,6 +368,10 @@ main() {
 
   if [ "$DO_VSCODE" = "1" ]; then
     build_vscode
+  fi
+
+  if [ "$DO_DOCS" = "1" ]; then
+    build_docs
   fi
 
   if [ "$DO_CLI" = "1" ] && [ -f "$OUTPUT" ]; then

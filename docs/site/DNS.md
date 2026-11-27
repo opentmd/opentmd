@@ -2,10 +2,12 @@
 
 OpenTMD 文档站点部署在 **GitHub Pages**，自定义域名：
 
-- **主站**: [www.opentmd.com](https://www.opentmd.com)
-- **根域**: [opentmd.com](https://opentmd.com)（需 DNS 配置）
+- **主站（canonical）**: [www.opentmd.com](https://www.opentmd.com)
+- **文档入口**: `https://www.opentmd.com/zh/index.html`
+- **根域**: `opentmd.com` → 建议在 DNS/边缘层 **301 到 www**（不单独作为 Pages 自定义域）
 
-构建产物由 `.github/workflows/pages.yml` 自动发布；`docs/site/CNAME` 指定 `www.opentmd.com`。
+构建产物由 `.github/workflows/pages.yml` 自动发布；`docs/site/CNAME` 必须是**单行** `www.opentmd.com`
+（GitHub Pages 的 CNAME 文件只接受一个主机名）。
 
 ## 1. 启用 GitHub Pages
 
@@ -31,20 +33,21 @@ OpenTMD 文档站点部署在 **GitHub Pages**，自定义域名：
 
 示例：若仓库为 `opentmd/opentmd-cli`，且 Pages 用户域为组织站，则 CNAME 指向组织 GitHub Pages 域名（以 GitHub Pages 设置页显示为准）。
 
-### 根域 apex（A 记录）
+### 根域 apex（推荐 301 到 www）
 
-| 类型 | 主机 | 值 |
-|------|------|-----|
-| A | `@` | `185.199.108.153` |
-| A | `@` | `185.199.109.153` |
-| A | `@` | `185.199.110.153` |
-| A | `@` | `185.199.111.153` |
+GitHub Pages 的自定义域只有一个主机名（本项目为 `www.opentmd.com`）。根域建议在
+DNS/边缘层做永久重定向，例如：
 
-> GitHub Pages 官方 IP，用于 `opentmd.com` 裸域访问。部分注册商支持 ALIAS/ANAME 指向 `www.opentmd.com` 作为替代方案。
+- Cloudflare：`Redirect Rule`，`opentmd.com/*` → `https://www.opentmd.com/$1`（301）
+- 域名注册商：URL Forwarding / 显式 301
+- 支持 ALIAS/ANAME 的服务商：将 `@` 指向 `www.opentmd.com`
 
-### 可选：根域跳转到 www
+如果确实要以裸域作为主站，则需要反过来：`docs/site/CNAME` 改为 `opentmd.com`，
+并在 Pages 设置自定义域为裸域，同时把 www 301 到裸域；**不要同时把两个主机名写进 CNAME 文件**。
 
-若希望 `opentmd.com` 统一跳转到 `www.opentmd.com`，可在 DNS 提供商配置 URL 重定向（非 GitHub 侧），或仅使用 apex A 记录由 GitHub 同时服务两域（在 Pages 自定义域中可同时验证）。
+> 仅把 apex A 记录指向 GitHub Pages 官方 IP、但 Pages 自定义域填写 www 时，apex 请求不一定能正确匹配站点；
+> 因此本项目采用“www 主站 + apex 301”方案。GitHub Pages 官方 IP 参考：
+> `185.199.108.153` / `185.199.109.153` / `185.199.110.153` / `185.199.111.153`。
 
 ## 3. 验证
 
@@ -58,8 +61,10 @@ curl -I https://www.opentmd.com/
 
 浏览器访问：
 
-- https://www.opentmd.com/zh/index.html
-- https://www.opentmd.com/ （自动跳转文档首页）
+- https://www.opentmd.com/ — 产品落地页
+- https://www.opentmd.com/zh/index.html — 文档首页
+- https://www.opentmd.com/sitemap.xml — sitemap
+- https://www.opentmd.com/404.html — 404（GitHub Pages 自动使用）
 
 ## 4. 本地预览
 
@@ -75,9 +80,14 @@ npm run serve
 
 | 文件 | 说明 |
 |------|------|
-| `docs/site/nav.json` | 侧边栏导航与 markdown 源映射 |
-| `docs/site/build.mjs` | Markdown → HTML 构建脚本 |
-| `docs/site/CNAME` | GitHub Pages 自定义域名 |
+| `docs/site/nav.json` | 站点元数据、侧边栏导航与 markdown 源映射 |
+| `docs/site/build.mjs` | Markdown → HTML / sitemap / search index 构建脚本 |
+| `docs/site/landing.html` | 产品落地页模板 |
+| `docs/site/assets/` | 文档页/落地页 CSS、JS、favicon、social card |
+| `docs/site/CNAME` | GitHub Pages 自定义域名（单行 `www.opentmd.com`） |
 | `docs/site/dist/` | 构建输出（gitignore，由 CI 生成） |
+
+构建产物还包括 `sitemap.xml`、`robots.txt`、`404.html`、`search-index.zh.json`、
+`.well-known/security.txt` 与 `zh/*.html`。
 
 修改 `docs/**/*.md` 后推送即可更新线上文档；无需手动提交 `dist/`。
