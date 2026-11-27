@@ -11,6 +11,7 @@ export interface LspServerEntry {
   command: string;
   active: boolean;
   in_path: boolean;
+  unavailable?: string;
 }
 
 export interface LspStatus {
@@ -130,9 +131,11 @@ export class DaemonClient {
     return this.request<{ session_id: string }>('POST', '/sessions/new').then((r) => r.session_id);
   }
 
-  respondPermission(requestId: string, decision: 'allow_once' | 'allow_session' | 'deny'): Promise<void> {
+  respondPermission(approvalId: string, decision: 'allow_once' | 'allow_session' | 'deny'): Promise<void> {
+    // approval_id is the correlated key; request_id is kept for older daemons.
     return this.request('POST', '/permission/respond', {
-      request_id: requestId,
+      approval_id: approvalId,
+      request_id: approvalId,
       decision,
     }).then(() => undefined);
   }

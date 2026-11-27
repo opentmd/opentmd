@@ -57,6 +57,16 @@ TUI 位于 `internal/tui/`，基于 [Bubble Tea](https://github.com/charmbracele
 | `screen.go` | 备用屏幕策略 (`useAltScreen`) |
 | `keys.go` | 快捷键处理与文档 |
 | `clipboard.go` | 多后端剪贴板（wl-copy/xclip/OSC52/atotto） |
+| `slash.go` | 斜杠命令表、补全菜单、别名 |
+| `commands_extra.go` | 二级命令（mode/toolbox/spec/plugin/import/team/schedule/worktree/webui/…） |
+| `modal.go` | Provider / Session / 文本输入等模态框 |
+| `autonomy.go` | `/goal` `/loop` `/diff` `/review` 状态机 |
+| `autorun.go` | 审批策略与 `/auto-run` |
+| `ask.go` | `ask_user` 工具弹窗 |
+| `bg.go` | 后台 session 切换 |
+| `history.go` / `mention.go` | 输入历史 / `@` 文件补全 |
+| `markdown.go` | 流式 Markdown 渲染 |
+| `trust.go` | 工作区信任提示 |
 
 ## 核心组件
 
@@ -71,7 +81,13 @@ Bubble Tea Model，管理：
 | `input` | 输入框 (textarea) |
 | `messages` | 显示消息列表 |
 | `spinnerFrame` | 动画帧计数 |
-| `autoRun` | 自动运行模式标志 |
+| `busy` / `chatCancel` | 当前回合状态与取消 |
+| `autoRun` / `auto` | 自动审批 / `/goal` `/loop` 状态 |
+| `approvalCh` / `approvalPending` | 审批关联 ID 通道与当前请求 |
+| `modalKind` / `modalItems` | 模态框状态 |
+| `inputHistory` / `fileIndex` | 输入历史 / `@` 文件索引 |
+| `webSrv` / `webURL` | `/webui` 启动的 daemon |
+| `sched` / `followup` | 定时任务与回合后自动发送 |
 
 ### 消息类型
 
@@ -82,8 +98,18 @@ TUI 内部通过 `tea.Msg` 传递异步事件：
 | `chunkMsg` | 流式输出 chunk |
 | `statusMsg` | 工具状态更新 |
 | `doneMsg` | 流式输出完成 |
-| `approvalMsg` | 权限审批请求 |
+| `approvalMsg` | 权限审批请求（携带 `approval_id`） |
 | `lspConnectMsg` | LSP 连接事件 |
+| `qualityMsg` / `compactDoneMsg` | 质量检查 / 压缩结果 |
+| `loopTickMsg` | `/loop` 定时触发（按 `gen` 失效旧 tick） |
+| `noticeMsg` | 二级命令的异步提示 |
+
+### 命令与异步任务
+
+- 主命令在 `handleSlash` 的 switch 中；二级命令由 `handleExtraSlash` 先分发（`commands_extra.go`）
+- 任何 `tea.Cmd` 都不得阻塞 Bubble Tea 循环：Agent 回合在独立 goroutine 中运行，经 `program.Send` 回传 `chunkMsg/statusMsg/doneMsg`
+- 忙碌时普通输入走 `Agent.Steer`；斜杠命令要求先取消
+- 新增命令需同步：`slashCommands`、`handleSlash` / `handleExtraSlash`、`/help` 文本、`docs/user-guide/commands.md`
 
 ## ASCII 艺术 Logo
 
@@ -136,16 +162,19 @@ type termSymbols struct {
 
 ## 文字复制
 
-TUI 使用 `WithMouseCellMotion()`（xterm 1002 模式）而非 `WithMouseAllMotion()`，鼠标滚轮滚动正常工作，同时在主流终端中支持 `Shift+拖拽` 进行原生文字选中。
+TUI **默认选择模式**（不捕获鼠标），可直接右键 / 拖拽选中复制粘贴。需要滚轮滚动时按 `F2` 或 `/mouse on` 启用 `WithMouseCellMotion()`（xterm 1002）；滚轮模式下部分终端仍可用 `Shift+拖拽` 原生选中。运行时通过 `tea.DisableMouse` / `tea.EnableMouseCellMotion` 切换（`Model.mouseCapture`，见 `screen.go`）。`OPENTMD_MOUSE=1` 启动即滚轮模式。选择模式下状态栏显示 `选择模式`，用 PgUp/PgDn 滚动。
 
 复制方式汇总：
 
 | 方式 | 说明 |
 |------|------|
+| 右键 / 拖拽 | 默认选择模式：终端原生选中复制、右键粘贴 |
 | `Ctrl+Y` | 复制最近 AI 回复到系统剪贴板 |
 | `/copy` | 同 `Ctrl+Y` |
 | `/copy all` | 复制整个会话 |
-| `Shift+拖拽` | 终端原生选中（主流终端均支持） |
+| `F2` / `/mouse on|off` | 滚轮模式 ↔ 选择模式（默认 off） |
+| `/copy output` | 复制最近一次 shell/工具输出 |
+| `Shift+拖拽` | 滚轮模式下部分终端可原生选中 |
 | `OPENTMD_NO_ALT_SCREEN=1` | 禁用备用屏幕，可使用终端滚动缓冲区选中 |
 
 复制失败时自动写入 `~/.opentmd/last-copy.txt`。
@@ -154,16 +183,23 @@ TUI 使用 `WithMouseCellMotion()`（xterm 1002 模式）而非 `WithMouseAllMot
 
 ## Slash 命令
 
+命令名集中登记在 `slash.go`（`slashCommands` 提供补全与 `/help`、`slashAliases` 做别名改写），
+分发入口在 `tui.go` 的 `handleSlash`，二级命令由 `commands_extra.go` 的
+`handleExtraSlash` 先处理。**新增命令需同步三处**（`slashCommands` / `/help` 文本 /
+`docs/user-guide/commands.md`）。
+
 | 命令 | 说明 |
 |------|------|
 | `/help` | 显示全部命令与快捷键 |
 | `/clear` | 清空当前会话显示 |
 | `/session list/new/<id>` | 会话管理 |
+| `/bg [list\|<N>\|drop <N>]` | 后台会话管理（`/background` 为完整拼写别名） |
 | `/copy [all]` | 复制 AI 回复 / 完整会话 |
 | `/export [file]` | 导出会话到文件 |
 | `/exit` `/quit` | 退出 |
 
-完整列表见 `/help` 或 [使用指南](../user-guide/usage.md)。
+完整列表见 `/help` 或 [使用指南](../user-guide/usage.md)，别名对照见
+[命令参考 — 命令别名](../user-guide/commands.md#命令别名)。
 
 ## 状态栏
 
@@ -181,7 +217,10 @@ TUI 使用 `WithMouseCellMotion()`（xterm 1002 模式）而非 `WithMouseAllMot
 func Run(ag *agent.Agent, trustOpts trust.Options) error {
     InitTerminal()          // 检测终端能力、设置符号集与颜色方案
     m := New(ag, trustOpts)
-    opts := []tea.ProgramOption{tea.WithMouseCellMotion()}
+    var opts []tea.ProgramOption
+    if m.mouseCapture {
+        opts = append(opts, tea.WithMouseCellMotion())
+    }
     if useAltScreen() {
         opts = append(opts, tea.WithAltScreen())
     }
@@ -194,9 +233,34 @@ func Run(ag *agent.Agent, trustOpts trust.Options) error {
 }
 ```
 
-- `WithMouseCellMotion()` — 捕获滚轮事件；Shift+拖拽可原生选中文字
+- `WithMouseCellMotion()` — 仅在滚轮模式启用（默认关闭；`OPENTMD_MOUSE=1` 或 `F2` / `/mouse on`）
 - `useAltScreen()` — SSH 无图形 / Windows 经典 CMD 时自动禁用备用屏幕
 - `ag.AutoApprove()` — `--dangerously-skip-permissions` 时跳过安装交互审批器
+
+## 模态对话框
+
+模态框由 `modalKind` 枚举驱动（`modal.go`），同一时刻只有一个生效：
+
+| `modalKind` | 触发 | 交互 |
+|---|---|---|
+| `modalLoginProvider` / `modalLoginAPIKey` / `modalLoginModel` | `/login` | 三步式配置向导（选择 / 文本输入） |
+| `modalSessionPicker` | `/session` | ↑/↓ 选择历史会话 |
+| `modalAsk` | `ask_user` 工具 | 有 `options` 时 ↑/↓ 或数字键选择，否则自由输入；`Esc` 跳过 |
+
+### `ask_user` 链路
+
+```
+tool.Options.OnAsk → Model.resolveAsk (ask.go)
+  → m.program.Send(askMsg{…}) → Update 打开 modalAsk
+  → 用户回答 → answerAsk → m.askCh（缓冲 1）
+  → resolveAsk 取回答案返回给工具
+```
+
+- `resolveAsk` 在无 UI（`m.program == nil` / `m.askCh == nil`）时返回空串，工具走默认答案分支
+- 上下文取消时返回 `ctx.Err()`
+- `answerAsk` 用**非阻塞 send**（`select` + `default`），保证不会卡住 update 循环
+- `Run()` 在 `tea.Program` 创建**之后**才调用 `ag.SetAskHandler(m.resolveAsk)`，
+  因为模态框渲染依赖 `m.program`
 
 ## 环境变量
 
@@ -204,5 +268,7 @@ func Run(ag *agent.Agent, trustOpts trust.Options) error {
 |------|------|
 | `OPENTMD_NO_ALT_SCREEN=1` | 禁用备用屏幕（可鼠标选中历史输出） |
 | `OPENTMD_ALT_SCREEN=1` | 强制启用备用屏幕 |
+| `OPENTMD_MOUSE=1` | 启动即滚轮模式（捕获鼠标） |
+| `OPENTMD_NO_MOUSE=1` | 强制选择模式（默认已是）；`OPENTMD_MOUSE` 优先于它 |
 | `OPENTMD_ASCII=1` | 强制使用 ASCII 符号集（适用于任何平台） |
 | `NO_COLOR` | 禁用颜色输出 |

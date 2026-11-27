@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "pre_bash": {
+      "event": "PreToolUse",
+      "matcher": "bash",
+      "command": "echo '{\"action\":\"allow\"}'",
+      "disabled": true,
+      "timeout_ms": 5000
+    }
+  }
+}

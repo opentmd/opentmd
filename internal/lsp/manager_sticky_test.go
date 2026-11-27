@@ -1,0 +1,1 @@
+../../tests/internal/lsp/manager_sticky_test.go

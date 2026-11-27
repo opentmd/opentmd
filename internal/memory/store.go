@@ -1,8 +1,9 @@
 // Package memory provides persistent memory.md storage.
 //
-// Two stores:
+// Three stores:
 //   - global: ~/.opentmd/memory.md  (user preferences across projects)
-//   - project: <root>/.opentmd/memory.md  (project-specific facts)
+//   - project: <root>/.opentmd/memory.md  (project-specific, usually committed)
+//   - local: <root>/.opentmd/local/memory.md  (machine-local, gitignored)
 //
 // Entries are plain "- " bullet lines — human-editable, git-diffable.
 // Merged output is injected into the system prompt at session start.
@@ -25,12 +26,25 @@ const (
 
 // Store manages a single memory.md file.
 type Store struct {
-	path string
+	path  string
+	local bool
 }
 
 // New opens a memory store at the given path.
 func New(path string) *Store {
 	return &Store{path: path}
+}
+
+// Local returns the untracked machine-local store
+// (<workDir>/.opentmd/local/memory.md).
+func Local(workDir string) *Store {
+	if workDir == "" {
+		return New("")
+	}
+	return &Store{
+		path:  filepath.Join(workDir, ".opentmd", "local", "memory.md"),
+		local: true,
+	}
 }
 
 // Global returns the global memory store (~/.opentmd/memory.md).
@@ -94,6 +108,9 @@ func (s *Store) Append(content string) error {
 	if content == "" {
 		return nil
 	}
+	if s.local {
+		s.ensureGitignore()
+	}
 
 	// Check if we need a leading newline
 	needsNewline := false
@@ -114,6 +131,16 @@ func (s *Store) Append(content string) error {
 	}
 	_, err = fmt.Fprintf(f, "- %s\n", content)
 	return err
+}
+
+// ensureGitignore keeps machine-local memories out of version control.
+func (s *Store) ensureGitignore() {
+	dir := filepath.Dir(s.path)
+	gi := filepath.Join(dir, ".gitignore")
+	if _, err := os.Stat(gi); err == nil {
+		return
+	}
+	_ = os.WriteFile(gi, []byte("memory.md\n"), 0o644)
 }
 
 // RemoveMatching removes all entries whose text contains the keyword (case-insensitive).
@@ -173,30 +200,45 @@ func (s *Store) FindMatching(keyword string) []string {
 	return out
 }
 
-// MergedForPrompt combines global and project memory into a system-prompt block.
-// Returns empty string when both stores are empty.
+// MergedForPrompt combines global and project memory into a system-prompt
+// block. Returns empty string when both stores are empty.
 func MergedForPrompt(global, project *Store, projectName string) string {
-	globalEntries := global.Load()
-	projectEntries := project.Load()
+	return MergedForPromptWithLocal(global, project, nil, projectName)
+}
 
-	if len(globalEntries) == 0 && len(projectEntries) == 0 {
+// MergedForPromptWithLocal combines local, project and global memory. Local
+// entries are emitted first so they survive the prompt budget under truncation.
+func MergedForPromptWithLocal(global, project, local *Store, projectName string) string {
+	type section struct {
+		label   string
+		entries []string
+	}
+	var sections []section
+	if local != nil {
+		if entries := local.Load(); len(entries) > 0 {
+			sections = append(sections, section{label: "[Local]", entries: entries})
+		}
+	}
+	if project != nil {
+		if entries := project.Load(); len(entries) > 0 {
+			sections = append(sections, section{label: "[Project: " + projectName + "]", entries: entries})
+		}
+	}
+	if global != nil {
+		if entries := global.Load(); len(entries) > 0 {
+			sections = append(sections, section{label: "[Global]", entries: entries})
+		}
+	}
+	if len(sections) == 0 {
 		return ""
 	}
 
 	var sb strings.Builder
 	sb.WriteString(memoryHeader)
 	sb.WriteString("\nThe user has asked you to remember these facts and preferences:\n")
-
-	if len(globalEntries) > 0 {
-		sb.WriteString("\n[Global]\n")
-		for _, e := range globalEntries {
-			fmt.Fprintf(&sb, "- %s\n", e)
-		}
-	}
-
-	if len(projectEntries) > 0 {
-		fmt.Fprintf(&sb, "\n[Project: %s]\n", projectName)
-		for _, e := range projectEntries {
+	for _, sec := range sections {
+		sb.WriteString("\n" + sec.label + "\n")
+		for _, e := range sec.entries {
 			fmt.Fprintf(&sb, "- %s\n", e)
 		}
 	}

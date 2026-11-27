@@ -1,0 +1,16 @@
+---
+description: 企业级版本管理：VERSION SSOT、禁止硬编码、SemVer/CHANGELOG/通道
+alwaysApply: true
+---
+
+# 版本管理
+
+- 产品版本唯一来源：仓库根 `VERSION`（无前缀 `v`）。
+- 运行时使用 `internal/version`（Version/Commit/Date/Channel）；禁止在
+  `internal/tui`、`internal/daemon` 等处硬编码版本字符串。
+- 变更写入 `CHANGELOG.md`（Keep a Changelog）；发版用
+  `./scripts/release.sh bump|tag`。
+- 构建注入包路径：`github.com/opentmd/opentmd-cli/internal/version`。
+- 升级通道：`stable` / `beta` / `nightly`（`OPENTMD_CHANNEL` 或
+  `opentmd upgrade --channel`）。
+- 提交前可跑 `./scripts/check-version.sh`。详见 `docs/development/versioning.md`。

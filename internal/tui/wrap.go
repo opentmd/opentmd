@@ -122,6 +122,13 @@ func splitLongWord(word string, width int) []string {
 }
 
 func (m *Model) showApproval(req permission.Request) {
+	// A superseded request must not stay blocked: deny it before replacing it.
+	if m.approvalPending != nil && m.approvalCh != nil && m.approvalPending.ID != "" {
+		select {
+		case m.approvalCh <- approvalResponse{id: m.approvalPending.ID, decision: permission.Deny}:
+		default:
+		}
+	}
 	m.approvalPending = &req
 	title := sym.Warning + " 需要权限审批"
 	if req.Reason != "" {
@@ -146,15 +153,16 @@ func (m *Model) handleApprovalKey(key string) bool {
 	if m.approvalPending == nil || m.approvalCh == nil {
 		return false
 	}
+	id := m.approvalPending.ID
 	switch strings.ToLower(key) {
 	case "y":
-		m.approvalCh <- permission.AllowOnce
+		m.approvalCh <- approvalResponse{id: id, decision: permission.AllowOnce}
 		m.appendSystem("✓ 已允许（一次）")
 	case "a":
-		m.approvalCh <- permission.AllowSession
+		m.approvalCh <- approvalResponse{id: id, decision: permission.AllowSession}
 		m.appendSystem("✓ 已允许（本会话）")
 	case "n":
-		m.approvalCh <- permission.Deny
+		m.approvalCh <- approvalResponse{id: id, decision: permission.Deny}
 		m.appendSystem("✗ 已拒绝")
 	default:
 		return false

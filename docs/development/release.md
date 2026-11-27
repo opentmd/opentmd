@@ -30,27 +30,20 @@ git push origin v0.1.1
 
 ## GitHub Release（手动）
 
-### 1. 交叉编译
+### 1. 交叉编译并打包
 
 ```bash
-VERSION=0.1.0 ./scripts/build.sh --release
+VERSION=v0.1.0 ./scripts/build.sh --release
 ls -lh dist/
 ```
 
-产物命名：`opentmd_linux_amd64`、`opentmd_linux_arm64`、`opentmd_darwin_amd64`、`opentmd_darwin_arm64`、`opentmd_windows_amd64.exe`
+`--release` 的产物与 `.github/workflows/release.yml` 完全一致，已包含 `.tar.gz`、Windows `.exe`、
+逐资产 `.sha256` 与汇总 `SHA256SUMS`，**不需要再手动打包**。
 
-### 2. 打包（可选）
+未设置 `VERSION` 时会自动执行 `git describe --tags --always --dirty` 生成版本号；
+未在 git 仓库内则回退为 `dev`（会有警告）。
 
-安装脚本支持 `.tar.gz` 和裸二进制两种格式：
-
-```bash
-cd dist
-for f in opentmd_*; do
-  tar czf "${f}.tar.gz" "$f"
-done
-```
-
-### 3. 创建 GitHub Release
+### 2. 创建 GitHub Release
 
 上传以下资产（tag 如 `v0.1.0`）：
 
@@ -61,8 +54,10 @@ done
 | `opentmd_darwin_amd64.tar.gz` | curl 安装 / npm |
 | `opentmd_darwin_arm64.tar.gz` | curl 安装 / npm |
 | `opentmd_windows_amd64.exe` | npm（Windows x64） |
+| `*.sha256`、`SHA256SUMS` | 安装脚本校验下载完整性 |
 
-安装脚本会依次尝试多种 URL 模式，兼容裸二进制命名。Windows 仅通过 npm 分发（curl 安装脚本不支持 Windows）。
+安装脚本会优先下载 `.sha256` 校验（缺失时自动跳过），并依次尝试多种 URL 模式以兼容旧命名
+（裸二进制、带版本号的归档名）。Windows 仅通过 npm 分发（curl 安装脚本不支持 Windows）。
 
 ### 4. 验证 curl 安装
 
@@ -124,6 +119,11 @@ git clone ... && ./scripts/install.sh
 
 ## 版本号约定
 
-- CLI `--version` 由构建时 `-ldflags "-X main.Version=..."` 注入
-- npm 包版本与 GitHub Release tag 对齐（不含 `v` 前缀或一致即可，发布脚本自动处理）
-- 开发构建默认为 `dev`
+完整企业级策略见 [版本管理](versioning.md)。
+
+- 产品版本 SSOT：仓库根 `VERSION`（无前缀 `v`）
+- Git tag：`v` + VERSION；CI 强制 tag 与 `VERSION` 一致
+- CLI `--version` 由 `-ldflags` 注入 `internal/version.{Version,Commit,Date,Channel}`
+- npm 包版本与 GitHub Release tag 对齐（发布脚本自动去掉 `v`）
+- 本地可用 `./scripts/release.sh bump|tag|check` 管理版本
+- 升级通道：`opentmd upgrade --channel stable|beta|nightly`

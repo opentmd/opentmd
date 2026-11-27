@@ -1,0 +1,1 @@
+../../tests/internal/daemon/golden_chat_test.go

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "example": {
+      "command": "echo",
+      "args": ["MCP server placeholder — replace with real command"],
+      "disabled": true
+    }
+  }
+}

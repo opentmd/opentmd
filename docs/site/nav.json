@@ -30,13 +30,21 @@
         { "slug": "compaction", "title": "对话压缩", "src": "architecture/compaction.md" },
         { "slug": "hooks", "title": "Hooks", "src": "architecture/hooks.md" },
         { "slug": "permission", "title": "权限模型", "src": "architecture/permission.md" },
+        { "slug": "trust", "title": "工作区信任", "src": "architecture/trust.md" },
+        { "slug": "quality", "title": "质量检查", "src": "architecture/quality.md" },
         { "slug": "mcp", "title": "MCP", "src": "architecture/mcp.md" },
         { "slug": "lsp", "title": "LSP", "src": "architecture/lsp.md" },
+        { "slug": "ide-extensions", "title": "IDE 扩展", "src": "architecture/ide-extensions.md" },
         { "slug": "daemon", "title": "Daemon", "src": "architecture/daemon.md" },
+        { "slug": "webui", "title": "WebUI", "src": "architecture/webui.md" },
         { "slug": "semantic", "title": "语义分析", "src": "architecture/semantic.md" },
         { "slug": "shell-exec", "title": "Shell 执行", "src": "architecture/shell-exec.md" },
         { "slug": "fileio", "title": "文件 I/O", "src": "architecture/fileio.md" },
-        { "slug": "setup-wizard", "title": "设置向导", "src": "architecture/setup-wizard.md" }
+        { "slug": "setup-wizard", "title": "设置向导", "src": "architecture/setup-wizard.md" },
+        { "slug": "extensions", "title": "扩展体系", "src": "architecture/extensions.md" },
+        { "slug": "i18n", "title": "i18n", "src": "architecture/i18n.md", "description": "CLI zh/en 文案（MsgID 穷尽检查）" },
+        { "slug": "telemetry", "title": "遥测", "src": "architecture/telemetry.md", "description": "可选匿名遥测（默认关闭、序列化前脱敏）" },
+        { "slug": "dap", "title": "DAP 调试", "src": "architecture/dap.md", "description": "Debug Adapter Protocol 客户端（未接线）" }
       ]
     },
     {
@@ -45,6 +53,8 @@
       "items": [
         { "slug": "project-structure", "title": "项目结构", "src": "development/project-structure.md" },
         { "slug": "build", "title": "构建指南", "src": "development/build.md" },
+        { "slug": "scripts", "title": "脚本参考", "src": "development/scripts.md" },
+        { "slug": "versioning", "title": "版本管理", "src": "development/versioning.md" },
         { "slug": "release", "title": "发布指南", "src": "development/release.md" },
         { "slug": "testing", "title": "测试指南", "src": "development/testing.md" }
       ]

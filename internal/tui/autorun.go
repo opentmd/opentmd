@@ -50,5 +50,12 @@ func (m *Model) resolveApproval(req permission.Request) permission.Decision {
 	if m.approvalCh == nil {
 		return permission.Deny
 	}
-	return <-m.approvalCh
+	for resp := range m.approvalCh {
+		// Ignore answers for an earlier request; fail closed if the channel
+		// closes while this request is still pending.
+		if req.ID == "" || resp.id == req.ID {
+			return resp.decision
+		}
+	}
+	return permission.Deny
 }

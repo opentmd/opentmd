@@ -50,18 +50,31 @@ class ChatViewProvider implements vscode.WebviewViewProvider {
               webviewView.webview.postMessage({ type: 'lsp', text: line });
             }
             if (event === 'permission_request') {
+              const approvalId = data.approval_id || data.request_id;
+              if (!approvalId) {
+                webviewView.webview.postMessage({ type: 'error', text: '权限请求缺少 approval_id' });
+                return;
+              }
               const decision = await this.askPermission(data);
-              await client.respondPermission(data.request_id, decision);
-              webviewView.webview.postMessage({
-                type: 'status',
-                text: decision === 'deny' ? '已拒绝权限' : '已批准: ' + data.tool,
-              });
+              try {
+                await client.respondPermission(approvalId, decision);
+                webviewView.webview.postMessage({
+                  type: 'status',
+                  text: decision === 'deny' ? '已拒绝权限' : '已批准: ' + data.tool,
+                });
+              } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                webviewView.webview.postMessage({ type: 'error', text: '审批响应失败: ' + message });
+              }
             }
             if (event === 'error' && data.message) {
               webviewView.webview.postMessage({ type: 'error', text: data.message });
             }
             if (event === 'done') {
-              webviewView.webview.postMessage({ type: 'done' });
+              webviewView.webview.postMessage({
+                type: 'done',
+                stopReason: data.stop_reason || 'complete',
+              });
             }
           },
           { sessionId: this.sessionId, workDir },
@@ -163,7 +176,9 @@ window.addEventListener('message', e => {
     lspLog.appendChild(div);
   }
   if (m.type === 'error') { status.textContent = m.text; log.textContent += '\\n[error] ' + m.text; }
-  if (m.type === 'done') status.textContent = '';
+  if (m.type === 'done') {
+    status.textContent = (m.stopReason && m.stopReason !== 'complete') ? ('结束: ' + m.stopReason) : '';
+  }
   if (m.type === 'session') sid.textContent = m.id;
   if (m.type === 'clear') { log.textContent = ''; lspLog.textContent = ''; }
   if (m.type === 'prefill') { msg.value = m.text || ''; msg.focus(); }

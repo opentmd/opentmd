@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -27,6 +28,10 @@ type Config struct {
 
 	Providers map[string]ProviderConfig `toml:"providers"`
 
+	// envKeys records keys sourced from environment variables so Save can omit
+	// them instead of persisting credentials.
+	envKeys map[string]string
+
 	Session struct {
 		Persist bool `toml:"persist"`
 	} `toml:"session"`
@@ -34,17 +39,37 @@ type Config struct {
 	TUI struct {
 		Theme  string `toml:"theme"`
 		Stream bool   `toml:"stream"`
+		// Language is the reply language hint injected into the system prompt
+		// ("zh", "en", or empty to follow the user's language).
+		Language string `toml:"language"`
 	} `toml:"tui"`
 
 	Agent struct {
-		MaxIterations int `toml:"max_iterations"`
+		MaxIterations    int `toml:"max_iterations"`
+		RepeatStopRounds int `toml:"repeat_stop_rounds"` // identical tool calls before the loop guard hard-stops (default 6)
 	} `toml:"agent"`
+
+	// Permissions holds allow/deny rules such as "bash(git status*)".
+	Permissions struct {
+		Allow []string `toml:"allow"`
+		Deny  []string `toml:"deny"`
+	} `toml:"permissions"`
+
+	// Quality lists check commands for /quality; empty = auto-detect from project files.
+	Quality struct {
+		Commands []string `toml:"commands"`
+	} `toml:"quality"`
 
 	Setup struct {
 		Completed bool `toml:"completed"`
 	} `toml:"setup"`
 
 	LSP LSPConfig `toml:"lsp"`
+
+	// Network holds outbound HTTP settings used by /proxy.
+	Network struct {
+		Proxy string `toml:"proxy"`
+	} `toml:"network"`
 
 	DefaultWorkdir string `toml:"default_workdir"`
 }
@@ -189,10 +214,44 @@ func DefaultConfig() *Config {
 	cfg.Session.Persist = true
 	cfg.TUI.Theme = DefaultTheme
 	cfg.TUI.Stream = true
-	cfg.Agent.MaxIterations = 10
+	cfg.Agent.MaxIterations = 0 // 0 = unbounded (aligned with AtomCode turn max_rounds)
 	cfg.Setup.Completed = false
 	cfg.LSP = defaultLSPConfig()
 	return cfg
+}
+
+// ProviderEnvKeys lists environment variables that may supply API keys. They
+// are merged into the in-memory config only and are never written back by Save.
+var ProviderEnvKeys = map[string][]string{
+	"deepseek":   {"DEEPSEEK_API_KEY"},
+	"openai":     {"OPENAI_API_KEY"},
+	"claude":     {"OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"},
+	"glm":        {"GLM_API_KEY", "ZHIPU_API_KEY"},
+	"qwen":       {"DASHSCOPE_API_KEY", "QWEN_API_KEY"},
+	"openrouter": {"OPENROUTER_API_KEY"},
+}
+
+func applyEnvAPIKeys(cfg *Config) {
+	if cfg == nil {
+		return
+	}
+	for provider, envs := range ProviderEnvKeys {
+		pc, ok := cfg.Providers[provider]
+		if !ok || pc.APIKey != "" {
+			continue
+		}
+		for _, name := range envs {
+			if key := strings.TrimSpace(os.Getenv(name)); key != "" {
+				pc.APIKey = key
+				cfg.Providers[provider] = pc
+				if cfg.envKeys == nil {
+					cfg.envKeys = map[string]string{}
+				}
+				cfg.envKeys[provider] = key
+				break
+			}
+		}
+	}
 }
 
 func mergeProviders(cfg *Config) {
@@ -232,11 +291,34 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("parse config: %w", err)
 	}
 	mergeProviders(cfg)
-	if cfg.Agent.MaxIterations <= 0 {
-		cfg.Agent.MaxIterations = 10
+	applyEnvAPIKeys(cfg)
+	// max_iterations: 0 = unbounded; negative values are treated as unbounded.
+	if cfg.Agent.MaxIterations < 0 {
+		cfg.Agent.MaxIterations = 0
 	}
 	cfg.LSP.Normalize()
+	ApplyProxy(cfg)
 	return cfg, nil
+}
+
+// ApplyProxy exports Network.Proxy to the standard proxy environment variables
+// so the HTTP clients pick it up. Explicit environment variables win.
+func ApplyProxy(cfg *Config) {
+	if cfg == nil {
+		return
+	}
+	proxy := strings.TrimSpace(cfg.Network.Proxy)
+	if proxy == "" {
+		return
+	}
+	if !strings.Contains(proxy, "://") {
+		proxy = "http://" + proxy
+	}
+	for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
+		if strings.TrimSpace(os.Getenv(key)) == "" {
+			os.Setenv(key, proxy)
+		}
+	}
 }
 
 func Save(cfg *Config) error {
@@ -253,7 +335,17 @@ func Save(cfg *Config) error {
 		return err
 	}
 
-	data, err := toml.Marshal(cfg)
+	// Never persist keys that came from the environment. If the caller replaced
+	// a key explicitly, the value differs and is written normally.
+	out := *cfg
+	out.Providers = make(map[string]ProviderConfig, len(cfg.Providers))
+	for name, pc := range cfg.Providers {
+		if envKey, ok := cfg.envKeys[name]; ok && pc.APIKey == envKey {
+			pc.APIKey = ""
+		}
+		out.Providers[name] = pc
+	}
+	data, err := toml.Marshal(&out)
 	if err != nil {
 		return fmt.Errorf("marshal config: %w", err)
 	}

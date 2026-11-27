@@ -1,0 +1,1 @@
+../../tests/internal/tool/artifact_test.go

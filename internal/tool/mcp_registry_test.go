@@ -1,0 +1,1 @@
+../../tests/internal/tool/mcp_registry_test.go

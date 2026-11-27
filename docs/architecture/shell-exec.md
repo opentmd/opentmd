@@ -30,6 +30,18 @@ func Run(ctx context.Context, command string, workDir string,
 | `timeout` | 60s | 执行超时 |
 | `maxOutput` | 32KB | 输出截断上限 |
 
+### `Shell()` / `Command()` / `CommandContext()`（`shellcmd.go`）
+
+工具命令、后台任务与 hooks 共用同一套解释器选择，避免硬编码 `bash`
+（对齐 atomcode 的 pwsh 支持）：
+
+| 平台 | 选择顺序 |
+|------|----------|
+| Windows | `pwsh` → `powershell` → `cmd`（参数 `-NoLogo -NonInteractive -Command` / `/C`） |
+| Unix | `$OPENTMD_SHELL` → `$SHELL`（fish/csh 除外）→ `bash` → `sh`，统一 `-c` |
+
+`OPENTMD_SHELL=zsh` 可在 Unix 上显式指定解释器；`Shell()` 只探测一次并缓存。
+
 ### `FormatResult()`
 
 将 `Result` 格式化为可读字符串：
@@ -59,4 +71,5 @@ fmt.Println(shell.FormatResult(result))
 
 ## 集成
 
-由 `tool.Registry` 中的 `run_shell` 工具调用，Agent 在编排循环中使用。
+由 `internal/tool` 的 `bash` / `bash_start` 工具调用；`run_shell` 仅保留为执行兼容别名，
+不会出现在模型可见的工具目录中。后台任务由 `internal/shell/jobs.go` 管理。

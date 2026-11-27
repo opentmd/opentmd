@@ -38,6 +38,9 @@ func (m *Model) buildStatusBar() string {
 	if m.autoRun {
 		left = append(left, m.styles.hint.Render("auto-run"))
 	}
+	if !m.mouseCapture {
+		left = append(left, m.styles.hint.Render("选择模式"))
+	}
 	leftStr := strings.Join(left, " · ")
 
 	hint := ""
@@ -47,7 +50,11 @@ func (m *Model) buildStatusBar() string {
 	} else if !m.viewport.AtBottom() {
 		hint = m.styles.hint.Render("End 回到底部")
 	} else if m.lastAssistantText() != "" {
-		hint = m.styles.hint.Render("Ctrl+Y 复制")
+		if m.mouseCapture {
+			hint = m.styles.hint.Render("Ctrl+Y 复制 · F2 选择模式")
+		} else {
+			hint = m.styles.hint.Render("Ctrl+Y 复制 · 右键可复制粘贴")
+		}
 	}
 
 	line := m.styles.footer.Render(leftStr)
@@ -163,7 +170,7 @@ func (m *Model) buildWelcome() string {
 		block = append(block, brand, "")
 	}
 
-	version := m.styles.subtitle.Render(appVersion + "  ·  MIT")
+	version := m.styles.subtitle.Render(appVersion() + "  ·  MIT")
 	block = append(block, lipgloss.Place(w, lipgloss.Height(version), lipgloss.Center, lipgloss.Top, version))
 
 	bullet := m.styles.bullet.Render(sym.Bullet)

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# 仓库内快捷启动入口（等价于 ./scripts/run-local.sh）
+#
+# 文档中的 `./opentmd` 就是本文件：二进制缺失或源码更新时自动构建，然后 exec。
+# 构建逻辑全部在 scripts/build.sh，这里只做转发。
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "${ROOT}/scripts/run-local.sh" "$@"

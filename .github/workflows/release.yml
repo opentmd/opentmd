@@ -37,26 +37,48 @@ jobs:
           go-version: '1.22'
           check-latest: true
 
+      - name: Verify VERSION matches tag
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF_TYPE: tag
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          FILE_VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [ "$TAG_VERSION" != "$FILE_VERSION" ]; then
+            echo "::error::tag v${TAG_VERSION} != VERSION file ${FILE_VERSION}"
+            exit 1
+          fi
+          ./scripts/check-version.sh
+
       - name: Build binary
         env:
           TAG_VERSION: ${{ github.ref_name }}
         run: |
           VERSION="${TAG_VERSION#v}"
           BINARY="opentmd"
+          PKG="github.com/opentmd/opentmd-cli/internal/version"
+          COMMIT="$(git rev-parse --short HEAD)"
+          DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          CHANNEL=stable
+          case "$VERSION" in
+            *nightly*) CHANNEL=nightly ;;
+            *beta*|*rc*|*alpha*|*pre*) CHANNEL=beta ;;
+          esac
+          LDFLAGS="-s -w -X ${PKG}.Version=${VERSION} -X ${PKG}.Commit=${COMMIT} -X ${PKG}.Date=${DATE} -X ${PKG}.Channel=${CHANNEL}"
           mkdir -p dist
 
           if [ "${{ matrix.goos }}" = "windows" ]; then
             OUT="dist/${BINARY}_${{ matrix.goos }}_${{ matrix.goarch }}.exe"
             CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} \
               go build -trimpath \
-                -ldflags "-s -w -X main.Version=${VERSION}" \
+                -ldflags "${LDFLAGS}" \
                 -o "$OUT" ./cmd/opentmd/
             sha256sum "$OUT" > "${OUT}.sha256"
           else
             ARCHIVE="${BINARY}_${{ matrix.goos }}_${{ matrix.goarch }}.tar.gz"
             CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} \
               go build -trimpath \
-                -ldflags "-s -w -X main.Version=${VERSION}" \
+                -ldflags "${LDFLAGS}" \
                 -o "dist/${BINARY}" ./cmd/opentmd/
             cd dist
             tar -czf "${ARCHIVE}" "${BINARY}"

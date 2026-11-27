@@ -17,10 +17,14 @@ import (
 	"github.com/opentmd/opentmd-cli/internal/mcp"
 	"github.com/opentmd/opentmd-cli/internal/permission"
 	"github.com/opentmd/opentmd-cli/internal/session"
+	"github.com/opentmd/opentmd-cli/internal/version"
+	"github.com/opentmd/opentmd-cli/internal/webui"
 )
 
 const DefaultPort = 13456
-const Version = "0.1.6"
+
+// Version is the product version exposed on /health (build-injected).
+func Version() string { return version.Version }
 
 type Server struct {
 	cfg      *config.Config
@@ -58,7 +62,8 @@ func (s *Server) SetWorkDir(dir string) {
 	}
 }
 
-func (s *Server) ListenAndServe() error {
+// Handler returns the daemon route table (also used by tests and embedders).
+func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.handleHealth)
 	mux.HandleFunc("/chat", s.handleChat)
@@ -71,6 +76,13 @@ func (s *Server) ListenAndServe() error {
 	mux.HandleFunc("/lsp/status", s.handleLSPStatus)
 	mux.HandleFunc("/lsp/reload", s.handleLSPReload)
 	mux.HandleFunc("/permission/respond", s.handlePermissionRespond)
+	mux.HandleFunc("/chat/permission", s.handlePermissionRespond)
+	mux.Handle("/", webui.Handler())
+	return mux
+}
+
+func (s *Server) ListenAndServe() error {
+	mux := s.Handler()
 
 	addr := fmt.Sprintf("127.0.0.1:%d", s.port)
 	s.httpSrv = &http.Server{Addr: addr, Handler: mux}
@@ -100,7 +112,7 @@ func (s *Server) closeAllAgents() {
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]string{"status": "ok", "version": Version})
+	writeJSON(w, map[string]string{"status": "ok", "version": Version()})
 }
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
@@ -281,7 +293,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	})
 	defer ag.SetLSPEventHandler(nil)
 
-	_, err = ag.ChatWithStatus(ctx, req.Message, func(chunk string) error {
+	res, err := ag.ChatTurn(ctx, req.Message, func(chunk string) error {
 		sendSSE(w, flusher, "text", map[string]string{"content": chunk})
 		return nil
 	}, func(status string) {
@@ -291,14 +303,16 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		sendSSE(w, flusher, "error", map[string]string{"message": err.Error()})
 	}
 	sendSSE(w, flusher, "done", map[string]string{
-		"status":     "ok",
-		"session_id": sessionID,
+		"status":      "ok",
+		"session_id":  sessionID,
+		"stop_reason": string(res.StopReason),
 	})
 }
 
 type permissionRespondRequest struct {
-	RequestID string `json:"request_id"`
-	Decision  string `json:"decision"`
+	RequestID  string `json:"request_id"`
+	ApprovalID string `json:"approval_id"`
+	Decision   string `json:"decision"`
 }
 
 func (s *Server) handlePermissionRespond(w http.ResponseWriter, r *http.Request) {
@@ -311,9 +325,13 @@ func (s *Server) handlePermissionRespond(w http.ResponseWriter, r *http.Request)
 		http.Error(w, err.Error(), 400)
 		return
 	}
+	id := req.ApprovalID
+	if id == "" {
+		id = req.RequestID
+	}
 	decision := parseDecision(req.Decision)
-	if !s.deliverPermission(req.RequestID, decision) {
-		http.Error(w, "unknown or expired request_id", 404)
+	if !s.deliverPermission(id, decision) {
+		http.Error(w, "unknown, expired or already-answered approval id", 404)
 		return
 	}
 	writeJSON(w, map[string]string{"status": "ok"})
@@ -406,15 +424,20 @@ func (s *Server) createAgentLocked(sessionID, workDir string) (*agent.Agent, str
 
 func (s *Server) sseApprovalHandler(ctx context.Context, w http.ResponseWriter, flusher http.Flusher) permission.Handler {
 	return func(req permission.Request) permission.Decision {
-		reqID := uuid.New().String()
+		reqID := req.ID
+		if reqID == "" {
+			reqID = uuid.New().String()
+		}
 		ch := s.registerPermission(reqID)
 		defer s.unregisterPermission(reqID)
 
 		sendSSE(w, flusher, "permission_request", map[string]string{
-			"request_id": reqID,
-			"tool":       req.Tool,
-			"args":       req.Args,
-			"reason":     req.Reason,
+			"request_id":  reqID,
+			"approval_id": reqID,
+			"call_id":     req.CallID,
+			"tool":        req.Tool,
+			"args":        req.Args,
+			"reason":      req.Reason,
 		})
 
 		select {
@@ -443,8 +466,13 @@ func (s *Server) unregisterPermission(id string) {
 }
 
 func (s *Server) deliverPermission(id string, d permission.Decision) bool {
+	// Claim once: the first answer removes the pending entry, so a duplicate
+	// or stale response cannot approve a later call.
 	s.permMu.Lock()
 	ch, ok := s.permPending[id]
+	if ok {
+		delete(s.permPending, id)
+	}
 	s.permMu.Unlock()
 	if !ok {
 		return false

@@ -1,0 +1,22 @@
+[
+  {
+    "event": "session",
+    "data": {
+      "session_id": "\u003csession\u003e"
+    }
+  },
+  {
+    "event": "error",
+    "data": {
+      "message": "认证失败（401）：API Key 无效或已过期，请运行 `opentmd login` 重新配置: {\"error\":\"invalid key\"}"
+    }
+  },
+  {
+    "event": "done",
+    "data": {
+      "session_id": "\u003csession\u003e",
+      "status": "ok",
+      "stop_reason": "provider_error"
+    }
+  }
+]

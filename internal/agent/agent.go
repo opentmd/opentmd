@@ -2,11 +2,15 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/opentmd/opentmd-cli/internal/config"
 	"github.com/opentmd/opentmd-cli/internal/hook"
@@ -18,7 +22,9 @@ import (
 	"github.com/opentmd/opentmd-cli/internal/permission"
 	"github.com/opentmd/opentmd-cli/internal/project"
 	"github.com/opentmd/opentmd-cli/internal/provider"
+	"github.com/opentmd/opentmd-cli/internal/rules"
 	"github.com/opentmd/opentmd-cli/internal/session"
+	"github.com/opentmd/opentmd-cli/internal/telemetry"
 	"github.com/opentmd/opentmd-cli/internal/tool"
 )
 
@@ -27,6 +33,9 @@ type Options struct {
 	Verbose     bool
 	AutoApprove bool
 	OnApproval  permission.Handler
+	// OnAsk answers ask_user tool calls. When nil the tool tells the model no
+	// interactive user is available.
+	OnAsk tool.AskHandler
 }
 
 type Agent struct {
@@ -34,12 +43,28 @@ type Agent struct {
 	prov    llm.Provider
 	session *session.Store
 	tools   *tool.Runtime
-	hooks   *hook.Executor
-	opts    Options
-	usage   *UsageStats
+
+	effort     atomic.Value // string
+	outMu      sync.Mutex
+	lastOutput string
+	hooks      *hook.Executor
+	opts       Options
+	usage      *UsageStats
+
+	steerMu     sync.Mutex
+	steerCh     chan string
+	steerActive bool
 
 	memoryGlobal  *memory.Store
 	memoryProject *memory.Store
+	memoryLocal   *memory.Store
+
+	mode atomic.Value // string: ModePlan | ModeAsk | ModeEdits | ModeAuto
+
+	promptMu        sync.Mutex
+	promptFragments []PromptFragment
+
+	telemetry *telemetry.Recorder
 }
 
 func New(cfg *config.Config, sess *session.Store, opts Options) (*Agent, error) {
@@ -54,6 +79,8 @@ func New(cfg *config.Config, sess *session.Store, opts Options) (*Agent, error) 
 	rt, err := tool.NewRuntime(workDir, tool.Options{
 		AutoApprove: opts.AutoApprove,
 		OnApproval:  opts.OnApproval,
+		OnAsk:       opts.OnAsk,
+		Sessions:    sess,
 		Config:      cfg,
 	})
 	if err != nil {
@@ -71,10 +98,36 @@ func New(cfg *config.Config, sess *session.Store, opts Options) (*Agent, error) 
 
 		memoryGlobal:  memory.Global(),
 		memoryProject: memory.Project(workDir),
+		memoryLocal:   memory.Local(workDir),
+	}
+	if dataDir, err := config.Dir(); err == nil {
+		ag.telemetry = telemetry.New(telemetry.Resolve(dataDir, os.Getenv))
 	}
 	ag.ensureFileHistory()
+	ag.registerSubAgent()
+	ag.registerSelfTool()
+	if opts.AutoApprove {
+		ag.mode.Store(ModeAuto)
+	} else {
+		ag.mode.Store(ModeEdits)
+	}
 	return ag, nil
 }
+
+// SetAskHandler installs the handler used by the ask_user tool.
+func (a *Agent) SetAskHandler(h tool.AskHandler) {
+	a.opts.OnAsk = h
+	a.tools.SetAskHandler(h)
+}
+
+// Findings returns the findings reported through report_finding.
+func (a *Agent) Findings() []tool.Finding { return a.tools.Findings() }
+
+// FindingsSummary renders the reported findings for display.
+func (a *Agent) FindingsSummary() string { return a.tools.FindingsSummary() }
+
+// RepoArchitecture renders a repository overview (languages, manifests, layout).
+func (a *Agent) RepoArchitecture(depth int) string { return a.tools.RepoArchitecture(depth) }
 
 func (a *Agent) SetApprovalHandler(h permission.Handler) {
 	a.opts.OnApproval = h
@@ -94,16 +147,25 @@ func (a *Agent) Chat(ctx context.Context, userInput string, onChunk StreamHandle
 }
 
 func (a *Agent) ChatWithStatus(ctx context.Context, userInput string, onChunk StreamHandler, onStatus StatusHandler) (string, error) {
+	res, err := a.ChatTurn(ctx, userInput, onChunk, onStatus)
+	return res.Content, err
+}
+
+// ChatTurn runs one user turn and reports an explicit StopReason. Callers that
+// need the terminal state (headless, daemon, TUI) should use this instead of
+// ChatWithStatus.
+func (a *Agent) ChatTurn(ctx context.Context, userInput string, onChunk StreamHandler, onStatus StatusHandler) (TurnResult, error) {
 	userInput = strings.TrimSpace(userInput)
 	if userInput == "" {
-		return "", nil
+		return TurnResult{StopReason: StopReasonComplete}, nil
 	}
 
 	if a.hooks != nil {
 		var ok bool
 		userInput, ok = a.hooks.RunUserPrompt(ctx, userInput)
 		if !ok {
-			return "", fmt.Errorf("prompt blocked by hook")
+			err := fmt.Errorf("prompt blocked by hook")
+			return TurnResult{StopReason: StopReasonBlocked, Err: err}, err
 		}
 	}
 
@@ -111,40 +173,67 @@ func (a *Agent) ChatWithStatus(ctx context.Context, userInput string, onChunk St
 	messages := append([]llm.Message{}, history...)
 	messages = append(messages, llm.Message{Role: llm.RoleUser, Content: userInput})
 
-	a.tools.BeginTurn()
-	response, err := a.runLoop(ctx, messages, onChunk, onStatus)
-	if err != nil {
-		return "", err
+	a.beginSteer()
+	defer a.endSteer()
+	a.tools.BeginTurn(a.session.TurnCount())
+	res := a.runLoop(ctx, messages, onChunk, onStatus)
+	a.recordTelemetry(res)
+	if res.Err != nil {
+		return res, res.Err
 	}
 
 	if err := a.session.AddMessage(llm.RoleUser, userInput); err != nil {
-		return response, fmt.Errorf("save user message: %w", err)
+		err = fmt.Errorf("save user message: %w", err)
+		res.StopReason = StopReasonSessionError
+		res.Err = err
+		return res, err
 	}
-	if err := a.session.AddMessage(llm.RoleAssistant, response); err != nil {
-		return response, fmt.Errorf("save assistant message: %w", err)
+	for _, steer := range res.Steered {
+		if err := a.session.AddMessage(llm.RoleUser, steer); err != nil {
+			err = fmt.Errorf("save steered message: %w", err)
+			res.StopReason = StopReasonSessionError
+			res.Err = err
+			return res, err
+		}
 	}
-	return response, nil
+	if err := a.session.AddMessage(llm.RoleAssistant, res.Content); err != nil {
+		err = fmt.Errorf("save assistant message: %w", err)
+		res.StopReason = StopReasonSessionError
+		res.Err = err
+		return res, err
+	}
+	return res, nil
 }
 
-func (a *Agent) runLoop(ctx context.Context, messages []llm.Message, onChunk StreamHandler, onStatus StatusHandler) (string, error) {
+func (a *Agent) runLoop(ctx context.Context, messages []llm.Message, onChunk StreamHandler, onStatus StatusHandler) TurnResult {
 	memoryPrompt := a.memoryPrompt()
-	system := buildSystemPrompt(a.tools.WorkDir(), a.tools.SkillsPrompt(), memoryPrompt, a.tools.PlanMode())
+	workDir := a.tools.WorkDir()
+	system := buildSystemPrompt(a.promptInputs(workDir, memoryPrompt), a.promptFragmentSnapshot())
 	full := append([]llm.Message{{Role: llm.RoleSystem, Content: system}}, messages...)
-	maxIter := a.cfg.Agent.MaxIterations
-	if maxIter <= 0 {
-		maxIter = 15
-	}
+	budget := newStepBudget(a.cfg.Agent.MaxIterations)
 
-	guard := newLoopGuard()
+	guard := newLoopGuardN(a.cfg.Agent.RepeatStopRounds)
+	var steered []string
 
-	for i := 0; i < maxIter; i++ {
-		if ctx.Err() != nil {
-			return "", ctx.Err()
+	for i := 0; !budget.exhausted(i); i++ {
+		if err := ctx.Err(); err != nil {
+			return TurnResult{StopReason: StopReasonCanceled, Err: err, Steered: steered}
+		}
+
+		// Fold any messages the user sent while the turn was running into the
+		// conversation at the round boundary (steer).
+		for _, msg := range a.takeSteer() {
+			full = append(full, llm.Message{Role: llm.RoleUser, Content: msg})
+			steered = append(steered, msg)
 		}
 
 		resp, err := a.completeTurn(ctx, full, onChunk)
 		if err != nil {
-			return "", err
+			reason := StopReasonProviderError
+			if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				reason = StopReasonCanceled
+			}
+			return TurnResult{StopReason: reason, Err: err, Steered: steered}
 		}
 		if a.usage != nil {
 			a.usage.Add(resp.Usage)
@@ -156,48 +245,30 @@ func (a *Agent) runLoop(ctx context.Context, messages []llm.Message, onChunk Str
 				Content:   resp.Content,
 				ToolCalls: resp.ToolCalls,
 			})
-			for _, tc := range resp.ToolCalls {
-				status := describeTool(tc.Name, tc.Arguments)
-				if onStatus != nil {
-					onStatus(status)
-				}
-				if a.opts.Verbose {
-					fmt.Fprintln(os.Stderr, status)
-				}
-
-				var result string
-				var execErr error
-				if blocked, msg := guard.check(tc.Name, tc.Arguments); blocked {
-					result = msg
-				} else {
-					result, execErr = a.tools.Execute(ctx, tc)
-					if execErr != nil {
-						result = "error: " + execErr.Error()
-					}
-					success := execErr == nil && !strings.HasPrefix(result, "error:")
-					guard.record(tc.Name, tc.Arguments, result, success)
-				}
-
-				full = append(full, llm.Message{
-					Role:       llm.RoleTool,
-					Content:    result,
-					ToolCallID: tc.ID,
-				})
-			}
+			full = a.executeToolCalls(ctx, full, resp.ToolCalls, guard, budget, onStatus)
 			continue
 		}
 
-		content := resp.Content
-		return content, nil
+		return TurnResult{Content: resp.Content, StopReason: StopReasonComplete, Steered: steered}
 	}
-	return "", fmt.Errorf("agent exceeded max iterations (%d)", maxIter)
+	err := fmt.Errorf("agent exceeded max iterations (%d)", budget.limit())
+	return TurnResult{StopReason: StopReasonMaxIterations, Err: err, Steered: steered}
 }
 
 func (a *Agent) completeTurn(ctx context.Context, messages []llm.Message, onChunk StreamHandler) (*llm.ChatResponse, error) {
+	sessionID := ""
+	if a.session != nil {
+		if cur := a.session.Current(); cur != nil {
+			sessionID = cur.ID
+		}
+	}
 	req := llm.ChatRequest{
-		Model:    a.cfg.Default.Model,
-		Messages: messages,
-		Tools:    a.tools.Definitions(),
+		Model:     a.cfg.Default.Model,
+		Messages:  messages,
+		Tools:     a.tools.Definitions(),
+		SessionID: sessionID,
+
+		ReasoningEffort: a.Effort(),
 	}
 	if onChunk != nil && a.cfg.TUI.Stream {
 		ch, err := a.prov.Chat(ctx, req)
@@ -263,13 +334,82 @@ func (a *Agent) ExpandSkill(name, args string) (string, error) {
 	return a.tools.ExpandSkill(name, args)
 }
 
+// ListRules returns the rules injected into the system prompt.
+func (a *Agent) ListRules() []rules.Rule {
+	return rules.Load(a.tools.WorkDir())
+}
+
 func (a *Agent) ListSkills() []string {
 	var names []string
 	for _, s := range a.tools.ListSkills() {
-		names = append(names, s.Name)
+		if s.UserInvoke {
+			names = append(names, s.Name)
+		}
 	}
 	return names
 }
+
+// ToolSummaries lists "name - first line of description" for every registered tool.
+func (a *Agent) ToolSummaries() []string {
+	var out []string
+	for _, d := range a.tools.Definitions() {
+		desc := strings.SplitN(d.Description, "\n", 2)[0]
+		if len(desc) > 80 {
+			desc = desc[:80] + "…"
+		}
+		out = append(out, d.Name+" - "+desc)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Effort returns the session reasoning effort ("" = provider default).
+func (a *Agent) Effort() string {
+	s, _ := a.effort.Load().(string)
+	return s
+}
+
+// SetEffort accepts low, medium, high, or off/default/"" to clear.
+func (a *Agent) SetEffort(level string) error {
+	level = strings.ToLower(strings.TrimSpace(level))
+	switch level {
+	case "off", "default", "none":
+		level = ""
+	case "", "low", "medium", "high":
+	default:
+		return fmt.Errorf("unknown effort %q (low|medium|high|off)", level)
+	}
+	a.effort.Store(level)
+	return nil
+}
+
+func (a *Agent) recordToolOutput(status, result string) {
+	a.outMu.Lock()
+	a.lastOutput = strings.TrimSpace(status) + "\n" + result
+	a.outMu.Unlock()
+}
+
+// LastToolOutput returns the most recent tool call (e.g. a shell command) and its full output.
+func (a *Agent) LastToolOutput() string {
+	a.outMu.Lock()
+	defer a.outMu.Unlock()
+	return a.lastOutput
+}
+
+func (a *Agent) RenameSession(title string) error { return a.session.Rename(title) }
+
+func (a *Agent) ForkSession() error {
+	if err := a.session.Fork(); err != nil {
+		return err
+	}
+	// The fork has a new session id and a fresh file-history namespace.
+	a.ensureFileHistory()
+	return nil
+}
+
+func (a *Agent) HookSummary() []string { return a.hooks.Summary() }
+
+func (a *Agent) TodoSummary() string { return a.tools.TodoSummary() }
 
 func (a *Agent) SetWorkDir(dir string) error {
 	abs, err := pathutil.Resolve(a.tools.WorkDir(), dir)
@@ -288,6 +428,7 @@ func (a *Agent) SetWorkDir(dir string) error {
 	}
 	a.tools.SetWorkDir(abs)
 	a.memoryProject = memory.Project(abs)
+	a.memoryLocal = memory.Local(abs)
 	a.hooks, _ = hook.Load(abs)
 	return os.Chdir(abs)
 }
@@ -297,6 +438,11 @@ func (a *Agent) Config() *config.Config  { return a.cfg }
 func (a *Agent) Session() *session.Store { return a.session }
 func (a *Agent) SetPlanMode(enabled bool) {
 	a.tools.SetPlanMode(enabled)
+	if enabled {
+		a.mode.Store(ModePlan)
+	} else {
+		a.mode.Store(ModeEdits)
+	}
 }
 func (a *Agent) PlanMode() bool {
 	return a.tools.PlanMode()
@@ -322,6 +468,32 @@ func (a *Agent) UndoLastTurn() ([]string, error) {
 	return a.tools.UndoLastTurn()
 }
 
+// TurnCount returns the number of completed real user turns in the session.
+func (a *Agent) TurnCount() int { return a.session.TurnCount() }
+
+// RewindTurns rolls back the last n conversation turns together with the file
+// changes made during them. Files are restored first; if that fails the
+// conversation is left untouched.
+func (a *Agent) RewindTurns(n int) (files []string, removed []session.Message, err error) {
+	total := a.session.TurnCount()
+	if n < 1 {
+		return nil, nil, fmt.Errorf("rewind count must be at least 1")
+	}
+	if n > total {
+		return nil, nil, fmt.Errorf("rewind %d turn(s): only %d available", n, total)
+	}
+	cut := total - n
+	restored, err := a.tools.UndoTurnsFrom(cut)
+	if err != nil {
+		return restored, nil, fmt.Errorf("restore files: %w", err)
+	}
+	removed, err = a.session.RewindToTurn(cut)
+	if err != nil {
+		return restored, nil, fmt.Errorf("rewind conversation: %w", err)
+	}
+	return restored, removed, nil
+}
+
 func (a *Agent) ensureFileHistory() {
 	if s := a.session.Current(); s != nil {
 		_ = a.tools.InitFileHistory(s.ID)
@@ -338,7 +510,7 @@ func (a *Agent) NewSession() error {
 
 // memoryPrompt returns merged memory entries as a system-prompt block.
 func (a *Agent) memoryPrompt() string {
-	return memory.MergedForPrompt(a.memoryGlobal, a.memoryProject, a.projectName())
+	return memory.MergedForPromptWithLocal(a.memoryGlobal, a.memoryProject, a.memoryLocal, a.projectName())
 }
 
 // Remember appends an entry to the appropriate memory store.
@@ -352,6 +524,8 @@ func (a *Agent) Remember(scope, content string) error {
 		return a.memoryGlobal.Append(content)
 	case "project":
 		return a.memoryProject.Append(content)
+	case "local":
+		return a.memoryLocal.Append(content)
 	default:
 		// Default to global
 		return a.memoryGlobal.Append(content)
@@ -367,6 +541,8 @@ func (a *Agent) Forget(scope, keyword string) ([]string, error) {
 	switch scope {
 	case "project":
 		return a.memoryProject.RemoveMatching(keyword)
+	case "local":
+		return a.memoryLocal.RemoveMatching(keyword)
 	default:
 		return a.memoryGlobal.RemoveMatching(keyword)
 	}
@@ -377,17 +553,24 @@ func (a *Agent) MemoryList(scope string) []string {
 	switch scope {
 	case "project":
 		return a.memoryProject.Load()
+	case "local":
+		return a.memoryLocal.Load()
 	case "all":
 		global := a.memoryGlobal.Load()
 		project := a.memoryProject.Load()
-		all := make([]string, 0, len(global)+len(project)+2)
-		if len(global) > 0 {
-			all = append(all, "── Global ──")
-			all = append(all, global...)
+		local := a.memoryLocal.Load()
+		all := make([]string, 0, len(global)+len(project)+len(local)+3)
+		if len(local) > 0 {
+			all = append(all, "── Local ──")
+			all = append(all, local...)
 		}
 		if len(project) > 0 {
 			all = append(all, "── Project ──")
 			all = append(all, project...)
+		}
+		if len(global) > 0 {
+			all = append(all, "── Global ──")
+			all = append(all, global...)
 		}
 		return all
 	default:

@@ -24,9 +24,9 @@ type openDoc struct {
 }
 
 type Client struct {
-	cmd    *exec.Cmd
-	writer io.WriteCloser
-	reader *bufio.Reader
+	cmd     *exec.Cmd
+	writer  io.WriteCloser
+	reader  *bufio.Reader
 	writeMu sync.Mutex
 
 	nextID   atomic.Int64
@@ -113,6 +113,19 @@ func (c *Client) dispatch(raw json.RawMessage) {
 		return
 	}
 
+	if envelope.Method == "textDocument/publishDiagnostics" {
+		c.handleDiagnostics(envelope.Params)
+		return
+	}
+	if envelope.Method != "" {
+		// Server→client request (e.g. workspace/applyEdit). We never let a
+		// language server mutate the workspace: reply method-not-found.
+		if envelope.ID != nil {
+			c.replyError(*envelope.ID, -32601, "method not supported: "+envelope.Method)
+		}
+		return
+	}
+
 	if envelope.ID != nil {
 		id, ok := parseID(*envelope.ID)
 		if !ok {
@@ -122,12 +135,19 @@ func (c *Client) dispatch(raw json.RawMessage) {
 			c.pending.Delete(id)
 			ch.(chan json.RawMessage) <- raw
 		}
+	}
+}
+
+func (c *Client) replyError(id json.RawMessage, code int, message string) {
+	body, err := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      id,
+		"error":   map[string]any{"code": code, "message": message},
+	})
+	if err != nil {
 		return
 	}
-
-	if envelope.Method == "textDocument/publishDiagnostics" {
-		c.handleDiagnostics(envelope.Params)
-	}
+	_ = c.write(body)
 }
 
 func parseID(raw json.RawMessage) (int64, bool) {
@@ -146,8 +166,8 @@ func parseID(raw json.RawMessage) (int64, bool) {
 
 func (c *Client) handleDiagnostics(params json.RawMessage) {
 	var p struct {
-		URI          string `json:"uri"`
-		Diagnostics  []struct {
+		URI         string `json:"uri"`
+		Diagnostics []struct {
 			Range struct {
 				Start struct {
 					Line      int `json:"line"`
@@ -236,6 +256,9 @@ func (c *Client) request(method string, params any) (json.RawMessage, error) {
 	case <-time.After(requestTimeout):
 		c.pending.Delete(id)
 		return nil, fmt.Errorf("LSP request %s timed out", method)
+	case <-c.done:
+		c.pending.Delete(id)
+		return nil, fmt.Errorf("LSP process exited before responding to %s", method)
 	}
 }
 
@@ -270,7 +293,7 @@ func (c *Client) SyncDocument(path, content, languageID string) error {
 		doc.version++
 		c.openDocs.Store(abs, doc)
 		return c.notify("textDocument/didChange", map[string]any{
-			"textDocument": map[string]any{"uri": uri, "version": doc.version},
+			"textDocument":   map[string]any{"uri": uri, "version": doc.version},
 			"contentChanges": []map[string]any{{"text": content}},
 		})
 	}

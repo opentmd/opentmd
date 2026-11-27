@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"sort"
 	"strings"
+	"sync"
 
 	"github.com/opentmd/opentmd-cli/internal/fileio"
 	"github.com/opentmd/opentmd-cli/internal/glob"
@@ -19,9 +22,58 @@ import (
 type Handler func(ctx context.Context, args json.RawMessage) (string, error)
 
 type Registry struct {
+	mu          sync.RWMutex
 	workDir     string
 	tools       map[string]toolEntry
+	parallel    map[string]bool
+	disabled    map[string]bool
+	offPatterns []string
 	beforeWrite func(path string) error
+}
+
+// defaultParallelSafe lists tools that only read state and can run
+// concurrently within one assistant message. Unknown tools (including MCP)
+// default to sequential.
+var defaultParallelSafe = map[string]bool{
+	"read_file":         true,
+	"grep":              true,
+	"glob":              true,
+	"list_directory":    true,
+	"git_status":        true,
+	"fetch_output":      true,
+	"web_search":        true,
+	"web_fetch":         true,
+	"list_symbols":      true,
+	"read_symbol":       true,
+	"diagnostics":       true,
+	"use_skill":         true,
+	"trace_callers":     true,
+	"trace_callees":     true,
+	"find_references":   true,
+	"trace_chain":       true,
+	"blast_radius":      true,
+	"file_dependencies": true,
+}
+
+// SetParallelSafe lets a registered tool override its concurrency metadata.
+func (r *Registry) SetParallelSafe(name string, safe bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.parallel == nil {
+		r.parallel = map[string]bool{}
+	}
+	r.parallel[name] = safe
+}
+
+// ParallelSafe reports whether calls to name may run concurrently with other
+// parallel-safe calls. Unknown tools are conservative: not safe.
+func (r *Registry) ParallelSafe(name string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if safe, ok := r.parallel[name]; ok {
+		return safe
+	}
+	return defaultParallelSafe[name]
 }
 
 func (r *Registry) SetBeforeWrite(fn func(path string) error) {
@@ -37,7 +89,12 @@ func NewRegistry(workDir string) *Registry {
 	if workDir == "" {
 		workDir, _ = os.Getwd()
 	}
-	r := &Registry{workDir: workDir, tools: map[string]toolEntry{}}
+	r := &Registry{
+		workDir:  workDir,
+		tools:    map[string]toolEntry{},
+		parallel: map[string]bool{},
+		disabled: map[string]bool{},
+	}
 	r.registerDefaults()
 	return r
 }
@@ -52,7 +109,7 @@ func (r *Registry) SetWorkDir(dir string) {
 
 func (r *Registry) registerDefaults() {
 	r.Register(llm.ToolDefinition{
-		Name: "read_file",
+		Name:        "read_file",
 		Description: "Read a local file. Large files are truncated. Use grep to search content, glob to find files.",
 		Parameters: objParam(map[string]any{
 			"path": strParam("File path relative to project root"),
@@ -60,7 +117,7 @@ func (r *Registry) registerDefaults() {
 	}, r.readFile)
 
 	r.Register(llm.ToolDefinition{
-		Name: "write_file",
+		Name:        "write_file",
 		Description: "Create or overwrite a file with the given content.",
 		Parameters: objParam(map[string]any{
 			"path":    strParam("File path"),
@@ -69,7 +126,7 @@ func (r *Registry) registerDefaults() {
 	}, r.writeFile)
 
 	r.Register(llm.ToolDefinition{
-		Name: "edit_file",
+		Name:        "edit_file",
 		Description: "Replace the first occurrence of old_string with new_string in a single file.",
 		Parameters: objParam(map[string]any{
 			"path":       strParam("File path"),
@@ -79,7 +136,7 @@ func (r *Registry) registerDefaults() {
 	}, r.editFile)
 
 	r.Register(llm.ToolDefinition{
-		Name: "grep",
+		Name:        "grep",
 		Description: "Search file contents by regex pattern. Returns matching lines with context.",
 		Parameters: objParam(map[string]any{
 			"pattern":     strParam("Regex pattern (case-insensitive unless uppercase used)"),
@@ -89,7 +146,7 @@ func (r *Registry) registerDefaults() {
 	}, r.grepTool)
 
 	r.Register(llm.ToolDefinition{
-		Name: "glob",
+		Name:        "glob",
 		Description: "Find files by name pattern, e.g. **/*.go, src/**/*.ts",
 		Parameters: objParam(map[string]any{
 			"pattern": strParam("Glob pattern"),
@@ -98,7 +155,7 @@ func (r *Registry) registerDefaults() {
 	}, r.globTool)
 
 	r.Register(llm.ToolDefinition{
-		Name: "list_directory",
+		Name:        "list_directory",
 		Description: "List files and directories in a path.",
 		Parameters: objParam(map[string]any{
 			"path": strParam("Directory path (default: project root)"),
@@ -106,7 +163,7 @@ func (r *Registry) registerDefaults() {
 	}, r.listDir)
 
 	r.Register(llm.ToolDefinition{
-		Name: "bash",
+		Name:        "bash",
 		Description: "Run a shell command in the project directory. Use for tests, builds, git, etc.",
 		Parameters: objParam(map[string]any{
 			"command": strParam("Shell command"),
@@ -114,7 +171,7 @@ func (r *Registry) registerDefaults() {
 	}, r.bash)
 
 	r.Register(llm.ToolDefinition{
-		Name: "search_replace",
+		Name:        "search_replace",
 		Description: "Replace all occurrences of search with replace across matching files.",
 		Parameters: objParam(map[string]any{
 			"search":  strParam("Text to find"),
@@ -146,28 +203,151 @@ func intParam(desc string) map[string]any {
 }
 
 func (r *Registry) Register(def llm.ToolDefinition, handle Handler) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.tools[def.Name] = toolEntry{def: def, handle: handle}
 }
 
+// Unregister removes a tool. It reports whether the tool existed.
+func (r *Registry) Unregister(name string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.tools[name]; !ok {
+		return false
+	}
+	delete(r.tools, name)
+	return true
+}
+
+// Has reports whether a tool with this name is registered.
+func (r *Registry) Has(name string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	_, ok := r.tools[name]
+	return ok
+}
+
+// Definition returns the registered definition for name.
+func (r *Registry) Definition(name string) (llm.ToolDefinition, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	entry, ok := r.tools[name]
+	return entry.def, ok
+}
+
+// Definitions returns the model-visible tool catalog in stable name order.
 func (r *Registry) Definitions() []llm.ToolDefinition {
-	seen := map[string]bool{}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	var out []llm.ToolDefinition
 	for name, t := range r.tools {
-		if seen[name] || name == "run_shell" || name == "list_dir" {
+		if name == "run_shell" || name == "list_dir" || r.disabled[name] {
 			continue
 		}
-		seen[name] = true
 		out = append(out, t.def)
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 
 func (r *Registry) Execute(ctx context.Context, call llm.ToolCall) (string, error) {
+	r.mu.RLock()
 	entry, ok := r.tools[call.Name]
+	off := r.disabled[call.Name]
+	r.mu.RUnlock()
 	if !ok {
 		return "", fmt.Errorf("unknown tool %q", call.Name)
 	}
+	if off {
+		return "", fmt.Errorf("tool %q is disabled (re-enable it with /toolbox on %s)", call.Name, call.Name)
+	}
 	return entry.handle(ctx, json.RawMessage(call.Arguments))
+}
+
+// matchToolName reports whether pattern selects name. Patterns support the
+// shell-style wildcards understood by path.Match, plus a bare "*" for all.
+func matchToolName(pattern, name string) bool {
+	if pattern == "*" {
+		return true
+	}
+	if ok, err := path.Match(pattern, name); err == nil && ok {
+		return true
+	}
+	return pattern == name
+}
+
+// SetToolEnabled enables or disables every tool matching pattern (wildcards
+// allowed). It returns the number of tools affected.
+func (r *Registry) SetToolEnabled(pattern string, enabled bool) int {
+	pattern = strings.TrimSpace(pattern)
+	if pattern == "" {
+		return 0
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	matched := 0
+	for name := range r.tools {
+		if name == "run_shell" || name == "list_dir" {
+			continue
+		}
+		if !matchToolName(pattern, name) {
+			continue
+		}
+		matched++
+		if enabled {
+			delete(r.disabled, name)
+		} else {
+			r.disabled[name] = true
+		}
+	}
+	if matched > 0 {
+		if enabled {
+			r.offPatterns = removeString(r.offPatterns, pattern)
+		} else if !containsString(r.offPatterns, pattern) {
+			r.offPatterns = append(r.offPatterns, pattern)
+		}
+	}
+	return matched
+}
+
+// DisabledTools lists the tools currently hidden from the model.
+func (r *Registry) DisabledTools() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var out []string
+	for name, off := range r.disabled {
+		if off {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// DisabledPatterns lists the patterns passed to SetToolEnabled(false).
+func (r *Registry) DisabledPatterns() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return append([]string(nil), r.offPatterns...)
+}
+
+func containsString(list []string, item string) bool {
+	for _, s := range list {
+		if s == item {
+			return true
+		}
+	}
+	return false
+}
+
+func removeString(list []string, item string) []string {
+	out := list[:0]
+	for _, s := range list {
+		if s != item {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func (r *Registry) resolve(p string) (string, error) {
@@ -176,6 +356,11 @@ func (r *Registry) resolve(p string) (string, error) {
 
 func parseArgs[T any](args json.RawMessage, tool string) (T, error) {
 	var v T
+	// Models frequently omit the arguments object for tools whose parameters
+	// are all optional; treat an empty payload as an empty object.
+	if len(strings.TrimSpace(string(args))) == 0 {
+		args = json.RawMessage("{}")
+	}
 	if err := json.Unmarshal(args, &v); err != nil {
 		var zero T
 		return zero, fmt.Errorf("%s: invalid arguments: %w (check required fields)", tool, err)

@@ -13,9 +13,12 @@ const (
 )
 
 var stateChangingTools = map[string]bool{
-	"edit_file":       true,
-	"write_file":      true,
-	"search_replace":  true,
+	"edit_file":           true,
+	"write_file":          true,
+	"search_replace":      true,
+	"apply_patch":         true,
+	"parallel_edit_files": true,
+	"import_patch":        true,
 }
 
 type loopEntry struct {
@@ -26,10 +29,20 @@ type loopEntry struct {
 
 type loopGuard struct {
 	recent []loopEntry
+	hard   int
 }
 
 func newLoopGuard() *loopGuard {
-	return &loopGuard{}
+	return &loopGuard{hard: loopHardThreshold}
+}
+
+// newLoopGuardN stops identical repeated calls after `hard` runs (agent.repeat_stop_rounds).
+func newLoopGuardN(hard int) *loopGuard {
+	g := newLoopGuard()
+	if hard >= 2 {
+		g.hard = hard
+	}
+	return g
 }
 
 func (g *loopGuard) check(name, args string) (blocked bool, msg string) {
@@ -41,7 +54,7 @@ func (g *loopGuard) check(name, args string) (blocked bool, msg string) {
 		}
 	}
 
-	if len(matches) >= loopHardThreshold-1 {
+	if len(matches) >= g.hard-1 {
 		return true, fmt.Sprintf(
 			"[Loop guard] `%s` with identical arguments has run %d time(s) already in this turn. "+
 				"Output varies slightly each run but you keep issuing the same query — that's a loop. "+

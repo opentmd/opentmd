@@ -1,0 +1,1 @@
+../../tests/internal/agent/prompt_self_test.go

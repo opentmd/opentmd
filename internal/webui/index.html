@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTMD</title>
+<style>
+:root{
+  --bg:#0f1115; --fg:#e6e6e6; --muted:#9aa0a6; --panel:#171a21; --border:#2a2f3a;
+  --accent:#5aa9ff; --user:#7ee787; --err:#ff7b72; --warn:#d29922;
+}
+@media (prefers-color-scheme: light){
+  :root{--bg:#ffffff;--fg:#1f2328;--muted:#6e7781;--panel:#f6f8fa;--border:#d0d7de;--accent:#0969da;--user:#1a7f37;--err:#cf222e;--warn:#9a6700;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--panel)}
+header strong{color:var(--accent)}
+header .sid{color:var(--muted);font-size:12px}
+header .spacer{flex:1}
+button{background:var(--panel);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:5px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:not-allowed}
+main{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{white-space:pre-wrap;word-break:break-word;border-left:3px solid var(--border);padding:2px 10px}
+.msg.user{border-color:var(--user);color:var(--user)}
+.msg.assistant{border-color:var(--accent)}
+.msg.error{border-color:var(--err);color:var(--err)}
+.msg.meta{color:var(--muted);font-size:12px;border-color:var(--border)}
+.status{color:var(--muted);font-size:12px;min-height:18px;padding:0 14px}
+footer{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border);background:var(--panel)}
+textarea{flex:1;resize:none;height:68px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:8px;font:inherit}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px}
+#overlay.on{display:flex}
+.dialog{max-width:620px;width:100%;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+.dialog h3{margin:0 0 8px;color:var(--warn)}
+.dialog pre{white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;background:var(--bg);padding:8px;border-radius:6px}
+.dialog .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+  <strong>OpenTMD</strong>
+  <span class="sid">session: <span id="sid">—</span></span>
+  <span class="spacer"></span>
+  <button id="new">新会话</button>
+</header>
+<main id="log"></main>
+<div class="status" id="status"></div>
+<footer>
+  <textarea id="input" placeholder="描述任务… (Enter 发送，Shift+Enter 换行)"></textarea>
+  <button class="primary" id="send">发送</button>
+</footer>
+<div id="overlay"><div class="dialog">
+  <h3>需要权限审批</h3>
+  <div id="permTool"></div>
+  <pre id="permArgs"></pre>
+  <div id="permReason" style="color:var(--muted)"></div>
+  <div class="actions">
+    <button id="deny">拒绝</button>
+    <button id="session">本会话允许</button>
+    <button class="primary" id="once">允许一次</button>
+  </div>
+</div></div>
+<script>
+(() => {
+  const log = document.getElementById('log');
+  const statusEl = document.getElementById('status');
+  const input = document.getElementById('input');
+  const sidEl = document.getElementById('sid');
+  const overlay = document.getElementById('overlay');
+  let sessionId = null;
+  let busy = false;
+  let assistantEl = null;
+  let pendingApproval = null;
+
+  function shortId(id) { return id ? String(id).slice(0, 8) : '—'; }
+  function setSession(id) { if (!id) return; sessionId = id; sidEl.textContent = shortId(id); }
+  function setStatus(text) { statusEl.textContent = text || ''; }
+  function add(kind, text) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + kind;
+    div.textContent = text;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+  function appendAssistant(text) {
+    if (!text) return;
+    if (!assistantEl) assistantEl = add('assistant', '');
+    assistantEl.textContent += text;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  async function newSession() {
+    try {
+      const res = await fetch('/sessions/new', { method: 'POST' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      setSession(data.session_id);
+      log.textContent = '';
+      assistantEl = null;
+      setStatus('已创建新会话');
+    } catch (err) {
+      add('error', '创建会话失败: ' + err.message);
+    }
+  }
+
+  function handleBlock(block) {
+    let event = 'message';
+    let data = '';
+    for (const line of block.split('\n')) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) data += line.slice(5).trim();
+    }
+    if (!data) return;
+    let payload;
+    try { payload = JSON.parse(data); } catch { payload = { content: data }; }
+    switch (event) {
+      case 'session':
+        setSession(payload.session_id);
+        break;
+      case 'text':
+        appendAssistant(payload.content || '');
+        break;
+      case 'tool_start':
+        setStatus(payload.status || '');
+        break;
+      case 'lsp_connect':
+        add('meta', 'LSP ' + (payload.command || '') + ': ' + (payload.status || '') +
+          (payload.error ? ' — ' + payload.error : ''));
+        break;
+      case 'permission_request':
+        showPermission(payload);
+        break;
+      case 'error':
+        add('error', payload.message || 'error');
+        setStatus('');
+        break;
+      case 'done':
+        if (payload.session_id) setSession(payload.session_id);
+        setStatus(payload.stop_reason && payload.stop_reason !== 'complete'
+          ? '结束: ' + payload.stop_reason : '');
+        assistantEl = null;
+        break;
+    }
+  }
+
+  async function send() {
+    const text = input.value.trim();
+    if (!text || busy) return;
+    busy = true;
+    document.getElementById('send').disabled = true;
+    add('user', text);
+    input.value = '';
+    assistantEl = null;
+    setStatus('Thinking…');
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, session_id: sessionId || undefined }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (!res.body) throw new Error('streaming unsupported');
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = buffer.indexOf('\n\n')) >= 0) {
+          handleBlock(buffer.slice(0, idx));
+          buffer = buffer.slice(idx + 2);
+        }
+      }
+      if (buffer.trim()) handleBlock(buffer);
+    } catch (err) {
+      add('error', err.message || String(err));
+    } finally {
+      busy = false;
+      document.getElementById('send').disabled = false;
+      input.focus();
+    }
+  }
+
+  function showPermission(payload) {
+    const id = payload.approval_id || payload.request_id;
+    if (!id) {
+      add('error', '权限请求缺少 approval_id');
+      return;
+    }
+    pendingApproval = id;
+    document.getElementById('permTool').textContent = '工具: ' + (payload.tool || '');
+    document.getElementById('permArgs').textContent = payload.args || '';
+    document.getElementById('permReason').textContent = payload.reason || '';
+    overlay.classList.add('on');
+  }
+
+  async function respond(decision) {
+    if (!pendingApproval) return;
+    const id = pendingApproval;
+    pendingApproval = null;
+    overlay.classList.remove('on');
+    try {
+      const res = await fetch('/permission/respond', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approval_id: id, request_id: id, decision }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      setStatus(decision === 'deny' ? '已拒绝权限' : '已批准权限');
+    } catch (err) {
+      add('error', '审批响应失败: ' + err.message);
+    }
+  }
+
+  document.getElementById('new').onclick = newSession;
+  document.getElementById('send').onclick = send;
+  document.getElementById('once').onclick = () => respond('allow_once');
+  document.getElementById('session').onclick = () => respond('allow_session');
+  document.getElementById('deny').onclick = () => respond('deny');
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  });
+  input.focus();
+})();
+</script>
+</body>
+</html>

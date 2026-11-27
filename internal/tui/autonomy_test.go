@@ -1,0 +1,1 @@
+../../tests/internal/tui/autonomy_test.go

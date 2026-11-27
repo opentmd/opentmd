@@ -1,4 +1,3 @@
-
 package agent
 
 import (
@@ -28,7 +27,12 @@ func (a *Agent) Compact(ctx context.Context, focus string) (string, error) {
 		summary = plan.Content
 	}
 
-	out := compaction.Apply(a.session, plan.RemoveCount, summary)
+	out := compaction.ApplyPlan(a.session, plan, summary)
+	if out.Applied {
+		// Turn numbering restarts after compaction, so old file-history records
+		// can no longer be mapped to the surviving conversation turns.
+		_ = a.tools.ResetFileHistory()
+	}
 	return compaction.FormatOutcome(out), nil
 }
 

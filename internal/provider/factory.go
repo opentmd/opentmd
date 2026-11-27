@@ -2,6 +2,8 @@ package provider
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/opentmd/opentmd-cli/internal/cliname"
@@ -28,5 +30,19 @@ func New(cfg *config.Config) (llm.Provider, error) {
 		baseURL = strings.TrimRight(baseURL, "/") + "/v1"
 	}
 
-	return deepseek.New(baseURL, pc.APIKey), nil
+	client := deepseek.New(baseURL, pc.APIKey)
+	if wireDumpEnabled() {
+		if dir, err := config.Dir(); err == nil {
+			client.SetWireDumpDir(filepath.Join(dir, "wire-dump"))
+		}
+	}
+	return client, nil
+}
+
+func wireDumpEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("OPENTMD_WIRE_DUMP"))) {
+	case "1", "true", "on", "yes":
+		return true
+	}
+	return false
 }

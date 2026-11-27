@@ -4,7 +4,7 @@ import { LspStatus, withDaemonClient } from './daemonClient';
 type LspTreeNode =
   | { kind: 'section'; label: string }
   | { kind: 'setting'; label: string; value: string }
-  | { kind: 'server'; ext: string; command: string; active: boolean; inPath: boolean }
+  | { kind: 'server'; ext: string; command: string; active: boolean; inPath: boolean; unavailable?: string }
   | { kind: 'message'; label: string };
 
 export class LspTreeProvider implements vscode.TreeDataProvider<LspTreeNode> {
@@ -45,10 +45,16 @@ export class LspTreeProvider implements vscode.TreeDataProvider<LspTreeNode> {
       case 'server': {
         const icon = element.active
           ? new vscode.ThemeIcon('debug-start', new vscode.ThemeColor('testing.iconPassed'))
-          : element.inPath
-            ? new vscode.ThemeIcon('circle-outline')
-            : new vscode.ThemeIcon('warning', new vscode.ThemeColor('problemsWarningIcon.foreground'));
-        const state = element.active ? 'running' : element.inPath ? 'idle' : 'missing';
+          : element.unavailable
+            ? new vscode.ThemeIcon('error', new vscode.ThemeColor('errorForeground'))
+            : element.inPath
+              ? new vscode.ThemeIcon('circle-outline')
+              : new vscode.ThemeIcon('warning', new vscode.ThemeColor('problemsWarningIcon.foreground'));
+        const state = element.active
+          ? 'running'
+          : element.unavailable
+            ? 'unavailable'
+            : element.inPath ? 'idle' : 'missing';
         return {
           label: `${element.command} (.${element.ext})`,
           description: state,
@@ -95,6 +101,7 @@ export class LspTreeProvider implements vscode.TreeDataProvider<LspTreeNode> {
           command: s.command,
           active: s.active,
           inPath: s.in_path,
+          unavailable: s.unavailable,
         });
       }
     }

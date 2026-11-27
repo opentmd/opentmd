@@ -19,10 +19,23 @@ const (
 
 const compressionSystemPrompt = "You are a conversation summarizer. Output ONLY the summary."
 
-// Plan describes which messages to replace with a summary.
+// Plan describes which messages to replace with a summary. KeepFrom is always
+// the start of a complete real user turn; Pinned holds sacred-floor messages
+// (the first real user message) that stay verbatim between the summary and the
+// recent window.
 type Plan struct {
 	RemoveCount int
+	KeepFrom    int
+	Pinned      []session.Message
 	Content     string
+}
+
+func isSummary(m session.Message) bool {
+	return m.Summary || strings.HasPrefix(strings.TrimSpace(m.Content), SummaryPrefix)
+}
+
+func isRealUser(m session.Message) bool {
+	return m.Role == llm.RoleUser && !isSummary(m)
 }
 
 // Outcome reports the result of applying compaction.
@@ -33,7 +46,9 @@ type Outcome struct {
 	AfterChars      int
 }
 
-// PlanSession decides whether compaction is worthwhile.
+// PlanSession decides whether compaction is worthwhile. The returned plan
+// never drops the first real user message and never starts the kept window in
+// the middle of a turn.
 func PlanSession(messages []session.Message, keepRecent int) (Plan, bool) {
 	if keepRecent <= 0 {
 		keepRecent = DefaultKeepRecent
@@ -42,9 +57,42 @@ func PlanSession(messages []session.Message, keepRecent int) (Plan, bool) {
 	if n < MinMessages || n <= keepRecent+2 {
 		return Plan{}, false
 	}
-	removeCount := n - keepRecent
+
+	firstUser := -1
+	for i, m := range messages {
+		if isRealUser(m) {
+			firstUser = i
+			break
+		}
+	}
+	if firstUser < 0 {
+		return Plan{}, false
+	}
+
+	cut := n - keepRecent
+	if cut < 1 {
+		cut = 1
+	}
+	// Keep whole turns: the first kept message must be a real user message.
+	for cut < n && !isRealUser(messages[cut]) {
+		cut++
+	}
+	if cut <= 0 || cut >= n {
+		return Plan{}, false
+	}
+
+	var pinned []session.Message
+	skip := -1
+	if firstUser < cut {
+		skip = firstUser
+		pinned = []session.Message{messages[firstUser]}
+	}
+
 	var sb strings.Builder
-	for _, m := range messages[:removeCount] {
+	for i, m := range messages[:cut] {
+		if i == skip {
+			continue
+		}
 		role := string(m.Role)
 		content := strings.TrimSpace(m.Content)
 		if content == "" {
@@ -59,7 +107,7 @@ func PlanSession(messages []session.Message, keepRecent int) (Plan, bool) {
 	if content == "" {
 		return Plan{}, false
 	}
-	return Plan{RemoveCount: removeCount, Content: content}, true
+	return Plan{RemoveCount: cut, KeepFrom: cut, Pinned: pinned, Content: content}, true
 }
 
 // BuildSummarizePrompt creates the LLM prompt for summarization.
@@ -100,10 +148,11 @@ func Summarize(ctx context.Context, prov llm.Provider, model, prompt string) (st
 	return summary, nil
 }
 
-// Apply replaces the oldest messages with a single summary user message.
-func Apply(sess *session.Store, removeCount int, summary string) Outcome {
+// ApplyPlan replaces the planned prefix with a summary, re-inserts pinned
+// sacred-floor messages, and commits only when the result is strictly smaller.
+func ApplyPlan(sess *session.Store, plan Plan, summary string) Outcome {
 	cur := sess.Current()
-	if cur == nil || removeCount <= 0 || removeCount >= len(cur.Messages) {
+	if cur == nil || plan.KeepFrom <= 0 || plan.KeepFrom >= len(cur.Messages) {
 		return Outcome{}
 	}
 
@@ -113,13 +162,17 @@ func Apply(sess *session.Store, removeCount int, summary string) Outcome {
 		return Outcome{BeforeChars: beforeChars, AfterChars: beforeChars}
 	}
 
-	kept := append([]session.Message{}, cur.Messages[removeCount:]...)
+	kept := append([]session.Message{}, cur.Messages[plan.KeepFrom:]...)
 	compactMsg := session.Message{
 		Role:      llm.RoleUser,
 		Content:   SummaryPrefix + summary,
 		Timestamp: time.Now(),
+		Summary:   true,
 	}
-	newMsgs := append([]session.Message{compactMsg}, kept...)
+	newMsgs := make([]session.Message, 0, 1+len(plan.Pinned)+len(kept))
+	newMsgs = append(newMsgs, compactMsg)
+	newMsgs = append(newMsgs, plan.Pinned...)
+	newMsgs = append(newMsgs, kept...)
 	afterChars := estimateChars(newMsgs)
 
 	if afterChars >= beforeChars {
@@ -131,10 +184,15 @@ func Apply(sess *session.Store, removeCount int, summary string) Outcome {
 	}
 	return Outcome{
 		Applied:         true,
-		RemovedMessages: removeCount,
+		RemovedMessages: plan.KeepFrom - len(plan.Pinned),
 		BeforeChars:     beforeChars,
 		AfterChars:      afterChars,
 	}
+}
+
+// Apply is the legacy entry point without sacred-floor pinning.
+func Apply(sess *session.Store, removeCount int, summary string) Outcome {
+	return ApplyPlan(sess, Plan{RemoveCount: removeCount, KeepFrom: removeCount}, summary)
 }
 
 func estimateChars(messages []session.Message) int {

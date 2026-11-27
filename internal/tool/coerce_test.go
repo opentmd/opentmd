@@ -1,0 +1,1 @@
+../../tests/internal/tool/coerce_test.go

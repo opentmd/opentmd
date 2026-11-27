@@ -7,10 +7,11 @@ import (
 )
 
 type ServerEntry struct {
-	Ext     string `json:"ext"`
-	Command string `json:"command"`
-	Active  bool   `json:"active"`
-	InPath  bool   `json:"in_path"`
+	Ext         string `json:"ext"`
+	Command     string `json:"command"`
+	Active      bool   `json:"active"`
+	InPath      bool   `json:"in_path"`
+	Unavailable string `json:"unavailable,omitempty"`
 }
 
 type Status struct {
@@ -39,16 +40,21 @@ func (m *Manager) Status() Status {
 	for ext := range m.clients {
 		active[ext] = struct{}{}
 	}
+	failed := make(map[string]string, len(m.failed))
+	for ext, reason := range m.failed {
+		failed[ext] = reason
+	}
 	m.mu.Unlock()
 
 	for _, ext := range m.reg.Extensions() {
 		cfg, _ := m.reg.Get(ext)
 		_, running := active[ext]
 		st.Servers = append(st.Servers, ServerEntry{
-			Ext:     ext,
-			Command: cfg.Command,
-			Active:  running,
-			InPath:  commandAvailable(cfg.Command),
+			Ext:         ext,
+			Command:     cfg.Command,
+			Active:      running,
+			InPath:      commandAvailable(cfg.Command),
+			Unavailable: failed[ext],
 		})
 	}
 	st.Text = FormatStatus(st)
@@ -69,12 +75,14 @@ func FormatStatus(st Status) string {
 		return strings.Join(lines, "\n")
 	}
 
-	var active, idle, missing []string
+	var active, idle, missing, unavailable []string
 	for _, s := range st.Servers {
 		label := fmt.Sprintf("%s (.%s)", s.Command, s.Ext)
 		switch {
 		case s.Active:
 			active = append(active, label)
+		case s.Unavailable != "":
+			unavailable = append(unavailable, label+": "+s.Unavailable)
 		case s.InPath:
 			idle = append(idle, label)
 		default:
@@ -84,6 +92,7 @@ func FormatStatus(st Status) string {
 	sort.Strings(active)
 	sort.Strings(idle)
 	sort.Strings(missing)
+	sort.Strings(unavailable)
 
 	if len(active) > 0 {
 		lines = append(lines, "  已启动: "+strings.Join(active, ", "))
@@ -93,6 +102,9 @@ func FormatStatus(st Status) string {
 	}
 	if len(missing) > 0 {
 		lines = append(lines, "  未安装: "+strings.Join(missing, ", "))
+	}
+	if len(unavailable) > 0 {
+		lines = append(lines, "  不可用（/lsp reload 重试）: "+strings.Join(unavailable, ", "))
 	}
 	return strings.Join(lines, "\n")
 }

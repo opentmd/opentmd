@@ -35,6 +35,10 @@ type ChatRequest struct {
 	Messages []Message
 	Stream   bool
 	Tools    []ToolDefinition
+	// ReasoningEffort (low|medium|high) is sent as reasoning_effort when non-empty.
+	ReasoningEffort string
+	// SessionID is used for provider-side prefix-cache affinity when non-empty.
+	SessionID string
 }
 
 type StreamChunk struct {

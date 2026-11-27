@@ -1,0 +1,1 @@
+../../tests/internal/telemetry/telemetry_test.go

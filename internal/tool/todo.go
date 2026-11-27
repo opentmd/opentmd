@@ -22,6 +22,9 @@ type todoList struct {
 	nextID int
 }
 
+// TodoSummary returns the current task list for display.
+func (r *Runtime) TodoSummary() string { return r.todos.format() }
+
 func newTodoList() *todoList {
 	return &todoList{nextID: 1}
 }

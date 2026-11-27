@@ -9,7 +9,7 @@ import (
 const DirName = ".opentmd"
 
 // LayoutSubdirs are created under <project>/.opentmd on startup.
-var LayoutSubdirs = []string{"skills", "local"}
+var LayoutSubdirs = []string{"skills", "agents", "rules", "local"}
 
 func Dir(workDir string) string {
 	return filepath.Join(workDir, DirName)
@@ -17,6 +17,14 @@ func Dir(workDir string) string {
 
 func SkillsDir(workDir string) string {
 	return filepath.Join(Dir(workDir), "skills")
+}
+
+func AgentsDir(workDir string) string {
+	return filepath.Join(Dir(workDir), "agents")
+}
+
+func RulesDir(workDir string) string {
+	return filepath.Join(Dir(workDir), "rules")
 }
 
 func LocalDir(workDir string) string {
@@ -40,6 +48,12 @@ func Ensure(workDir string) error {
 		}
 	}
 	if err := ensureExampleSkill(root); err != nil {
+		return err
+	}
+	if err := writeIfMissing(filepath.Join(root, "agents", "reviewer.md"), exampleAgent); err != nil {
+		return err
+	}
+	if err := writeIfMissing(filepath.Join(root, "rules", "example.md"), exampleRule); err != nil {
 		return err
 	}
 	if err := ensureProjectMCPConfig(root); err != nil {
@@ -122,3 +136,39 @@ description: "示例 Skill — 展示 SKILL.md 格式"
 `
 	return os.WriteFile(path, []byte(example), 0o644)
 }
+
+func writeIfMissing(path, content string) error {
+	if _, err := os.Stat(path); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(content), 0o644)
+}
+
+const exampleAgent = `---
+name: reviewer
+description: "只读代码审查 Agent — 审查改动中的 bug、逻辑错误和安全问题"
+tools: read_file, grep, glob, list_directory, git_status, diagnostics, find_references, blast_radius
+---
+
+你是一名严格的代码审查员。只关注真正有影响的问题：bug、逻辑错误、并发/资源泄漏、安全漏洞、
+错误处理缺失、与项目约定不一致之处；忽略纯风格问题。
+
+工作方式：
+1. 先用 git_status 了解改动范围，再阅读相关文件与调用方。
+2. 对每个问题给出 文件:行号、问题描述、触发条件与修复建议。
+3. 没有发现问题时明确说明“未发现高置信度问题”。
+`
+
+const exampleRule = `---
+description: "示例 Rule — 删除 disabled 行即可生效"
+# paths: ["**/*.go"]   # 可选：仅在处理匹配文件时适用
+disabled: true
+---
+
+在这里写下需要模型每轮都遵守的规则，例如：
+- 修改代码后必须运行相关测试。
+- 新增用户可见功能时同步更新文档。
+`

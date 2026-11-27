@@ -4,23 +4,26 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"os/exec"
+
 	"github.com/opentmd/opentmd-cli/internal/config"
+	"github.com/opentmd/opentmd-cli/internal/shell"
 )
 
 type Event string
 
 const (
-	PreToolUse        Event = "PreToolUse"
-	PostToolUse       Event = "PostToolUse"
-	UserPromptSubmit  Event = "UserPromptSubmit"
-	SessionStart      Event = "SessionStart"
+	PreToolUse       Event = "PreToolUse"
+	PostToolUse      Event = "PostToolUse"
+	UserPromptSubmit Event = "UserPromptSubmit"
+	SessionStart     Event = "SessionStart"
 )
 
 type Entry struct {
@@ -39,10 +42,34 @@ type PreResult struct {
 	Allow  bool
 	Reason string
 	Args   string
+	// Ask routes the call to the interactive approval UI even when the
+	// built-in classifier would auto-approve it.
+	Ask bool
 }
 
 type Executor struct {
 	entries []Entry
+	workDir string
+}
+
+// Summary lists loaded hooks one per line for display.
+func (e *Executor) Summary() []string {
+	if e == nil {
+		return nil
+	}
+	var out []string
+	for _, h := range e.entries {
+		state := ""
+		if h.Disabled {
+			state = " [disabled]"
+		}
+		m := h.Matcher
+		if m == "" {
+			m = "*"
+		}
+		out = append(out, fmt.Sprintf("%s  %s  → %s%s", h.Event, m, h.Command, state))
+	}
+	return out
 }
 
 func Load(workDir string) (*Executor, error) {
@@ -57,7 +84,7 @@ func Load(workDir string) (*Executor, error) {
 			all = append(all, e...)
 		}
 	}
-	return &Executor{entries: all}, nil
+	return &Executor{entries: all, workDir: workDir}, nil
 }
 
 func loadFile(path string) ([]Entry, error) {
@@ -71,54 +98,134 @@ func loadFile(path string) ([]Entry, error) {
 	}
 	var out []Entry
 	for _, e := range cfg.Hooks {
-		if !e.Disabled && e.Command != "" {
-			out = append(out, e)
+		if e.Disabled || e.Command == "" {
+			continue
 		}
+		e.Event = normalizeEvent(string(e.Event))
+		if e.Event == "" {
+			continue
+		}
+		out = append(out, e)
 	}
 	return out, nil
 }
 
-func (e *Executor) RunPre(ctx context.Context, tool, args string) PreResult {
+// normalizeEvent accepts both CC names (PreToolUse) and lower_snake variants.
+func normalizeEvent(s string) Event {
+	key := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(s), "_", ""))
+	switch key {
+	case "pretooluse", "pretool":
+		return PreToolUse
+	case "posttooluse", "posttool":
+		return PostToolUse
+	case "userpromptsubmit", "userprompt":
+		return UserPromptSubmit
+	case "sessionstart", "session":
+		return SessionStart
+	}
+	return ""
+}
+
+// ccPayload is the Claude Code-compatible stdin document.
+type ccPayload struct {
+	HookEventName string         `json:"hook_event_name"`
+	ToolName      string         `json:"tool_name,omitempty"`
+	CallID        string         `json:"call_id,omitempty"`
+	ToolInput     map[string]any `json:"tool_input,omitempty"`
+	ToolResponse  any            `json:"tool_response,omitempty"`
+	Prompt        string         `json:"prompt,omitempty"`
+	Cwd           string         `json:"cwd,omitempty"`
+}
+
+type ccOutput struct {
+	Action             string `json:"action"`
+	Reason             string `json:"reason"`
+	Args               string `json:"args"`
+	Prompt             string `json:"prompt"`
+	HookSpecificOutput struct {
+		PermissionDecision string         `json:"permissionDecision"`
+		UpdatedInput       map[string]any `json:"updatedInput"`
+		AdditionalContext  string         `json:"additionalContext"`
+	} `json:"hookSpecificOutput"`
+}
+
+func (e *Executor) RunPre(ctx context.Context, tool, callID, args string) PreResult {
+	result := PreResult{Allow: true, Args: args}
 	for _, h := range e.entries {
 		if h.Event != PreToolUse || !match(h.Matcher, tool) {
 			continue
 		}
+		payload := ccPayload{
+			HookEventName: string(PreToolUse),
+			ToolName:      tool,
+			CallID:        callID,
+			Cwd:           e.workDir,
+		}
+		if json.Unmarshal([]byte(args), &payload.ToolInput) != nil {
+			payload.ToolInput = nil
+		}
+		stdin, _ := json.Marshal(payload)
 		out, err := e.run(ctx, h, map[string]string{
-			"OPENTMD_HOOK_EVENT":  string(PreToolUse),
-			"OPENTMD_TOOL_NAME":   tool,
+			"OPENTMD_HOOK_EVENT":   string(PreToolUse),
+			"OPENTMD_TOOL_NAME":    tool,
 			"OPENTMD_HOOK_CONTEXT": args,
-		}, "")
+		}, string(stdin))
 		if err != nil {
+			if code, output, ok := exitStatus(err); ok && code == 2 && deliberateExit2(output) {
+				return PreResult{Allow: false, Reason: firstLine(output)}
+			}
 			continue
 		}
-		var resp struct {
-			Action string `json:"action"`
-			Reason string `json:"reason"`
-			Args   string `json:"args"`
+		resp, ok := parseHookOutput(out)
+		if !ok {
+			continue
 		}
-		if json.Unmarshal([]byte(out), &resp) == nil {
-			switch strings.ToLower(resp.Action) {
-			case "block", "deny":
-				return PreResult{Allow: false, Reason: resp.Reason}
-			case "modify":
-				if resp.Args != "" {
-					return PreResult{Allow: true, Args: resp.Args}
-				}
+		switch strings.ToLower(resp.Action) {
+		case "block", "deny":
+			return PreResult{Allow: false, Reason: resp.Reason}
+		case "modify":
+			if resp.Args != "" {
+				result.Args = resp.Args
+			}
+		}
+		switch strings.ToLower(resp.HookSpecificOutput.PermissionDecision) {
+		case "deny", "block":
+			return PreResult{Allow: false, Reason: resp.Reason}
+		case "ask":
+			result.Ask = true
+			if resp.Reason != "" {
+				result.Reason = resp.Reason
+			}
+		}
+		if resp.HookSpecificOutput.UpdatedInput != nil {
+			if b, err := json.Marshal(resp.HookSpecificOutput.UpdatedInput); err == nil {
+				result.Args = string(b)
 			}
 		}
 	}
-	return PreResult{Allow: true, Args: args}
+	return result
 }
 
-func (e *Executor) RunPost(ctx context.Context, tool, args, result string) {
+func (e *Executor) RunPost(ctx context.Context, tool, callID, args, result string) {
 	for _, h := range e.entries {
 		if h.Event != PostToolUse || !match(h.Matcher, tool) {
 			continue
 		}
+		payload := ccPayload{
+			HookEventName: string(PostToolUse),
+			ToolName:      tool,
+			CallID:        callID,
+			ToolResponse:  result,
+			Cwd:           e.workDir,
+		}
+		if json.Unmarshal([]byte(args), &payload.ToolInput) != nil {
+			payload.ToolInput = nil
+		}
+		stdin, _ := json.Marshal(payload)
 		_, _ = e.run(ctx, h, map[string]string{
 			"OPENTMD_HOOK_EVENT": string(PostToolUse),
 			"OPENTMD_TOOL_NAME":  tool,
-		}, result)
+		}, string(stdin))
 	}
 }
 
@@ -127,36 +234,153 @@ func (e *Executor) RunUserPrompt(ctx context.Context, prompt string) (string, bo
 		if h.Event != UserPromptSubmit {
 			continue
 		}
-		payload, _ := json.Marshal(map[string]string{"prompt": prompt})
+		payload, _ := json.Marshal(ccPayload{
+			HookEventName: string(UserPromptSubmit),
+			Prompt:        prompt,
+			Cwd:           e.workDir,
+		})
 		out, err := e.run(ctx, h, map[string]string{
 			"OPENTMD_HOOK_EVENT": string(UserPromptSubmit),
 		}, string(payload))
 		if err != nil {
+			if code, output, ok := exitStatus(err); ok && code == 2 && deliberateExit2(output) {
+				return firstLine(output), false
+			}
 			continue
 		}
-		var resp struct {
-			Action  string `json:"action"`
-			Prompt  string `json:"prompt"`
-			Reason  string `json:"reason"`
+		resp, ok := parseHookOutput(out)
+		if !ok {
+			continue
 		}
-		if json.Unmarshal([]byte(out), &resp) == nil && strings.ToLower(resp.Action) == "block" {
+		if strings.ToLower(resp.Action) == "block" ||
+			strings.EqualFold(resp.HookSpecificOutput.PermissionDecision, "deny") {
 			return resp.Reason, false
 		}
 		if resp.Prompt != "" {
-			return resp.Prompt, true
+			prompt = resp.Prompt
+		}
+		if extra := strings.TrimSpace(resp.HookSpecificOutput.AdditionalContext); extra != "" {
+			prompt += "\n\n" + extra
 		}
 	}
 	return prompt, true
+}
+
+func parseHookOutput(out string) (ccOutput, bool) {
+	line := lastLine(out)
+	if line == "" {
+		return ccOutput{}, false
+	}
+	var resp ccOutput
+	if err := json.Unmarshal([]byte(line), &resp); err != nil {
+		return ccOutput{}, false
+	}
+	return resp, true
+}
+
+func lastLine(s string) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if line := strings.TrimSpace(lines[i]); line != "" {
+			return line
+		}
+	}
+	return ""
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if idx := strings.IndexByte(s, '\n'); idx >= 0 {
+		s = s[:idx]
+	}
+	if s == "" {
+		return "blocked by hook"
+	}
+	if len(s) > 300 {
+		s = s[:300] + "…"
+	}
+	return s
 }
 
 func match(matcher, tool string) bool {
 	if matcher == "" || matcher == "*" {
 		return true
 	}
-	if strings.HasSuffix(matcher, "*") {
-		return strings.HasPrefix(tool, strings.TrimSuffix(matcher, "*"))
+	for _, alt := range strings.Split(matcher, "|") {
+		if globMatch(strings.TrimSpace(alt), tool) {
+			return true
+		}
 	}
-	return matcher == tool
+	return false
+}
+
+// globMatch is a linear glob supporting only '*'.
+func globMatch(pattern, s string) bool {
+	if pattern == "" {
+		return s == ""
+	}
+	if pattern == "*" {
+		return true
+	}
+	if !strings.Contains(pattern, "*") {
+		return pattern == s
+	}
+	parts := strings.Split(pattern, "*")
+	if !strings.HasPrefix(s, parts[0]) {
+		return false
+	}
+	s = s[len(parts[0]):]
+	for i := 1; i < len(parts); i++ {
+		if parts[i] == "" {
+			continue
+		}
+		if i == len(parts)-1 {
+			return strings.HasSuffix(s, parts[i])
+		}
+		idx := strings.Index(s, parts[i])
+		if idx < 0 {
+			return false
+		}
+		s = s[idx+len(parts[i]):]
+	}
+	return true
+}
+
+type exitError struct {
+	code   int
+	output string
+}
+
+func (e *exitError) Error() string {
+	return fmt.Sprintf("hook exited %d: %s", e.code, e.output)
+}
+
+func exitStatus(err error) (int, string, bool) {
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		if he, ok := err.(*exitError); ok {
+			return he.code, he.output, true
+		}
+		return ee.ExitCode(), "", true
+	}
+	if he, ok := err.(*exitError); ok {
+		return he.code, he.output, true
+	}
+	return 0, "", false
+}
+
+// deliberateExit2 ignores exit 2 caused by a broken hook script, where the
+// shell itself failed before producing a decision.
+func deliberateExit2(output string) bool {
+	out := strings.TrimSpace(output)
+	if out == "" {
+		return false
+	}
+	low := strings.ToLower(out)
+	if strings.Contains(low, "can't open file") || strings.Contains(low, "command not found") {
+		return false
+	}
+	return true
 }
 
 func (e *Executor) run(ctx context.Context, h Entry, env map[string]string, stdin string) (string, error) {
@@ -167,7 +391,7 @@ func (e *Executor) run(ctx context.Context, h Entry, env map[string]string, stdi
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "sh", "-c", h.Command)
+	cmd := shell.CommandContext(ctx, h.Command)
 	cmd.Env = os.Environ()
 	for k, v := range env {
 		cmd.Env = append(cmd.Env, fmt.Sprintf("%s=%s", k, v))
@@ -178,8 +402,14 @@ func (e *Executor) run(ctx context.Context, h Entry, env map[string]string, stdi
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
-	if err := cmd.Run(); err != nil {
-		return "", err
+	err := cmd.Run()
+	out := strings.TrimSpace(buf.String())
+	if err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			return out, &exitError{code: ee.ExitCode(), output: out}
+		}
+		return out, err
 	}
-	return strings.TrimSpace(buf.String()), nil
+	return out, nil
 }

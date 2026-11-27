@@ -1,0 +1,1 @@
+../../tests/internal/tui/defs_test.go

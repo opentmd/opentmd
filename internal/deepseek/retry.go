@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/opentmd/opentmd-cli/internal/llm"
@@ -56,20 +57,16 @@ func (c *Client) CompleteWithRetry(ctx context.Context, req llm.ChatRequest, pol
 			return resp, nil
 		}
 		lastErr = err
-		retryable := false
-		var apiErr *apiStatusError
-		if ok := asAPIStatus(err, &apiErr); ok {
-			retryable = isRetryableStatus(apiErr.Code)
-		}
-		if !retryable {
+		pe, ok := llm.AsProviderError(err)
+		if !ok || !pe.Retryable {
 			return nil, err
 		}
 		if attempt+1 >= policy.MaxAttempts {
 			break
 		}
 		delay := backoff(attempt, policy)
-		if apiErr != nil && apiErr.RetryAfter > 0 {
-			delay = apiErr.RetryAfter
+		if pe.RetryAfter > 0 {
+			delay = pe.RetryAfter
 		}
 		select {
 		case <-ctx.Done():
@@ -80,34 +77,18 @@ func (c *Client) CompleteWithRetry(ctx context.Context, req llm.ChatRequest, pol
 	return nil, fmt.Errorf("request failed after %d attempts: %w", policy.MaxAttempts, lastErr)
 }
 
-type apiStatusError struct {
-	Code       int
-	Body       string
-	RetryAfter time.Duration
-}
-
-func (e *apiStatusError) Error() string {
-	return fmt.Sprintf("API error %d: %s", e.Code, e.Body)
-}
-
-func asAPIStatus(err error, target **apiStatusError) bool {
-	if err == nil {
-		return false
-	}
-	if e, ok := err.(*apiStatusError); ok {
-		*target = e
-		return true
-	}
-	return false
-}
-
 func parseRetryAfter(h http.Header) time.Duration {
-	v := h.Get("Retry-After")
+	v := strings.TrimSpace(h.Get("Retry-After"))
 	if v == "" {
 		return 0
 	}
 	if secs, err := time.ParseDuration(v + "s"); err == nil {
 		return secs
+	}
+	if t, err := http.ParseTime(v); err == nil {
+		if d := time.Until(t); d > 0 {
+			return d
+		}
 	}
 	return 0
 }

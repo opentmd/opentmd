@@ -1,0 +1,48 @@
+---
+description: OpenTMD-Cli 项目约定：Go 技术栈、构建与测试命令、测试布局、代码与文档规范
+alwaysApply: true
+---
+
+# OpenTMD-Cli 项目约定
+
+> 与 `OPENTMD.md`、`.github/copilot-instructions.md` 同源。测试文件位置另见
+> `.cursor/rules/test-location.mdc`。
+
+## 项目
+
+- 单二进制的终端 AI 编码助手，Go 1.22+，模块 `github.com/opentmd/opentmd-cli`。
+- CLI 入口 `cmd/opentmd`；编排 `internal/agent`；工具 `internal/tool`。
+- TUI、headless `-p`、daemon 三个前端共享同一个 agent loop。
+- 文档以中文为主；`docs/atomcode/` 是只读参考。
+
+## 构建与测试
+
+```bash
+./scripts/build.sh                 # 构建 → bin/opentmd
+./scripts/build.sh --test          # 布局检查 + 测试 + 构建
+go build ./...
+go test ./...
+go test ./internal/agent -run TestName -v
+./scripts/check-test-layout.sh     # 测试布局门禁
+```
+
+## 测试布局（硬性）
+
+- 所有测试实体（`*_test.go`、`testdata/`、`*.golden`）放 `tests/<包相对路径>/`。
+- 包目录只放相对符号链接，例如
+  `internal/agent/budget_test.go -> ../../tests/internal/agent/budget_test.go`。
+- 禁止在 `internal/`、`cmd/` 下创建实体测试文件或实体 `testdata/`。
+- 完成后 `find . -name '*_test.go' -type f -not -path './tests/*'` 必须为空。
+- 详见 `tests/README.md`、`docs/development/testing.md`。
+
+## 代码规范
+
+- 包名小写、无下划线；不忽略 `err`；JSON tag 用 `snake_case`。
+- 工具 Handler 签名：`func(ctx context.Context, args json.RawMessage) (string, error)`。
+- CLI 命令名统一 `opentmd`（不使用 `tmd`）。
+- 版本由 `-X main.Version=...` 注入，不要硬编码。
+
+## 文档
+
+新增用户可见能力时同步更新 `README.md`、`docs/user-guide/`、`docs/architecture/`、
+`docs/development/`。

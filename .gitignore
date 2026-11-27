@@ -4,8 +4,28 @@
 /dist/
 /build/
 /vendor/
-/.opentmd/
-/.atomcode/
+# OpenTMD: 运行时状态不入库，项目级 skills/agents/rules/hooks/mcp 入库
+/.opentmd/*
+!/.opentmd/README.md
+!/.opentmd/skills/
+!/.opentmd/skills/**
+!/.opentmd/agents/
+!/.opentmd/agents/**
+!/.opentmd/rules/
+!/.opentmd/rules/**
+!/.opentmd/hooks.json
+!/.opentmd/mcp.json
+!/.opentmd/local/
+# AtomCode: 运行时状态不入库，项目级配置（skills/agents/rules/memory）入库
+/.atomcode/*
+!/.atomcode/README.md
+!/.atomcode/skills/
+!/.atomcode/skills/**
+!/.atomcode/agents/
+!/.atomcode/agents/**
+!/.atomcode/rules/
+!/.atomcode/rules/**
+!/.atomcode/memory.md
 /node_modules/
 
 *.exe
@@ -60,4 +80,3 @@ mock/
 # Docs site build output
 docs/site/node_modules/
 docs/site/dist/
-.atomcode/

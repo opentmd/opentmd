@@ -33,7 +33,7 @@ func Run(ctx context.Context, command string, workDir string, timeout time.Durat
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "bash", "-c", command)
+	cmd := CommandContext(ctx, command)
 	if workDir != "" {
 		cmd.Dir = workDir
 	}

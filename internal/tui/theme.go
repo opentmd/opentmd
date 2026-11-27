@@ -1,6 +1,9 @@
 package tui
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"github.com/charmbracelet/lipgloss"
+	"github.com/opentmd/opentmd-cli/internal/version"
+)
 
 // Palette uses 16-color SGR strategy for terminal theme adaptability.
 type Theme struct {
@@ -21,7 +24,9 @@ type Theme struct {
 	ReverseBG  lipgloss.Color
 }
 
-const appVersion = "0.1.6"
+func appVersion() string {
+	return version.String()
+}
 
 func loadTheme(name string) Theme {
 	if name == "light" {

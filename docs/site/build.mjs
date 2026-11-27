@@ -28,20 +28,51 @@ function escapeHtml(s) {
     .replace(/"/g, '&quot;');
 }
 
-function mdToHtml(md, pageSlug) {
+/** Map docs-relative source path (e.g. user-guide/usage.md) -> page slug. */
+const SRC_TO_SLUG = new Map(
+  nav.groups.flatMap((g) => g.items.map((i) => [path.posix.normalize(i.src), i.slug]))
+);
+const SLUGS = new Set(nav.groups.flatMap((g) => g.items.map((i) => i.slug)));
+
+function isAbsolute(href) {
+  return /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//') || href.startsWith('#');
+}
+
+/**
+ * Rewrite one link found in a docs page.
+ * Returns the replacement href, or null to leave the link untouched.
+ *
+ * pageSrc is the page's own source path relative to docs/ (e.g. user-guide/usage.md),
+ * so relative links resolve exactly as they do in the repository.
+ */
+function rewriteLink(href, pageSrc) {
+  if (isAbsolute(href)) return null;
+
+  const hashIdx = href.indexOf('#');
+  const pathPart = hashIdx >= 0 ? href.slice(0, hashIdx) : href;
+  const hash = hashIdx >= 0 ? href.slice(hashIdx) : '';
+  if (pathPart === '') return null; // pure anchor handled by isAbsolute
+
+  const target = path.posix.normalize(
+    path.posix.join(path.posix.dirname(pageSrc), pathPart)
+  );
+
+  if (/\.mdx?$/i.test(pathPart)) {
+    const slug = SRC_TO_SLUG.get(target);
+    // Registered docs page -> in-site link; otherwise link the source on GitHub.
+    if (slug) return `href="./${slug}.html${hash}"`;
+    return `href="${nav.repoUrl}/blob/master/${target.startsWith('..') ? pathPart.replace(/^\.\.\//, '') : `docs/${target}`}${hash}"`;
+  }
+
+  // Non-markdown asset: keep repo-relative if it escapes docs/, else serve as-is.
+  return target.startsWith('..') ? null : `href="${target}"`;
+}
+
+function mdToHtml(md, pageSrc) {
   let html = marked.parse(md);
-  // Fix relative markdown links: foo.md -> foo.html, architecture/foo.md -> foo.html
-  html = html.replace(/href="([^"]+\.md)(#[^"]*)?"/g, (_, href, hash = '') => {
-    const base = path.basename(href, '.md');
-    const slug = base === 'README' ? 'index' : base;
-    return `href="./${slug}.html${hash || ''}"`;
-  });
-  html = html.replace(/href="\.\.\/([^"]+)"/g, (_, rest) => {
-    if (rest.endsWith('.md')) {
-      const base = path.basename(rest, '.md');
-      return `href="https://github.com/opentmd/opentmd-cli/blob/master/${rest}"`;
-    }
-    return `href="https://github.com/opentmd/opentmd-cli/blob/master/${rest}"`;
+  html = html.replace(/href="([^"]*)"/g, (m, href) => {
+    const out = rewriteLink(href, pageSrc);
+    return out === null ? m : out;
   });
   return html;
 }
@@ -135,7 +166,7 @@ for (const group of nav.groups) {
   for (const item of group.items) {
     const srcPath = path.join(DOCS_ROOT, item.src);
     const md = await fs.readFile(srcPath, 'utf8');
-    const body = mdToHtml(md, item.slug);
+    const body = mdToHtml(md, item.src);
     const title = item.title;
     const html = renderPage({
       title,

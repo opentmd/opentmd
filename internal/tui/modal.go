@@ -23,6 +23,7 @@ const (
 	modalLoginProvider
 	modalLoginAPIKey
 	modalLoginModel
+	modalAsk
 )
 
 type pickerItem struct {
@@ -122,6 +123,9 @@ func (m *Model) handleModalKey(msg tea.KeyMsg) bool {
 	if m.modalKind == modalLoginAPIKey || m.modalKind == modalLoginModel {
 		return m.handleLoginTextInputKey(msg)
 	}
+	if m.modalKind == modalAsk {
+		return m.handleAskKey(msg)
+	}
 	switch msg.Type {
 	case tea.KeyEsc:
 		m.closeModal()
@@ -198,6 +202,9 @@ func (m *Model) renderModal() string {
 	}
 	if m.modalKind == modalLoginAPIKey || m.modalKind == modalLoginModel {
 		return m.renderLoginModal()
+	}
+	if m.modalKind == modalAsk {
+		return m.renderAskModal()
 	}
 	title := "选择 Provider / Model"
 	switch m.modalKind {

@@ -1,0 +1,1 @@
+../../tests/internal/quality/quality_test.go

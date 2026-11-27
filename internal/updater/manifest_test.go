@@ -1,0 +1,1 @@
+../../tests/internal/updater/manifest_test.go

@@ -21,6 +21,7 @@ type Manager struct {
 
 	mu      sync.Mutex
 	clients map[string]*Client
+	failed  map[string]string // ext -> startup failure; sticky until reload
 }
 
 func NewManager(workDir string, cfg Config, onEvent EventHandler) *Manager {
@@ -36,6 +37,7 @@ func NewManager(workDir string, cfg Config, onEvent EventHandler) *Manager {
 		reg:     NewRegistry(cfg.AutoDetect, cfg.Servers),
 		onEvent: onEvent,
 		clients: map[string]*Client{},
+		failed:  map[string]string{},
 	}
 }
 
@@ -57,6 +59,10 @@ func (m *Manager) EnsureServer(ctx context.Context, filePath string) (*Client, b
 		m.mu.Unlock()
 		return c, true, nil
 	}
+	if _, bad := m.failed[ext]; bad {
+		m.mu.Unlock()
+		return nil, false, nil
+	}
 	m.mu.Unlock()
 
 	cfg, ok := m.reg.Get(ext)
@@ -66,8 +72,12 @@ func (m *Manager) EnsureServer(ctx context.Context, filePath string) (*Client, b
 
 	client, err := StartClient(ctx, cfg, m.workDir, languageID(ext))
 	if err != nil {
+		// Sticky failure: do not retry on every keystroke; /lsp reload resets.
+		m.mu.Lock()
+		m.failed[ext] = err.Error()
+		m.mu.Unlock()
 		m.emit(ConnectEvent{Command: cfg.Command, Ext: ext, Error: err.Error()})
-		return nil, false, err
+		return nil, false, nil
 	}
 
 	m.mu.Lock()

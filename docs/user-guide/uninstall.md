@@ -22,6 +22,9 @@ curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/
 | `--purge` | 删除全部数据（含 credentials） |
 | `--keep-data` | 仅删除二进制与 PATH 配置 |
 | `--dry-run` | 仅显示计划，不执行 |
+| `--dir DIR` | 指定二进制所在目录（等价 `OPENTMD_INSTALL_DIR`） |
+
+可通过 `OPENTMD_DATA_DIR` 覆盖数据目录（默认 `~/.opentmd`）。
 
 示例：
 
@@ -38,7 +41,9 @@ curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/
 
 ### shell rc 回滚
 
-若安装时写入了 PATH，卸载脚本会自动删除 `# Added by opentmd-cli installer` 标记行，并备份原文件为 `~/.bashrc.opentmd-uninstall.bak`。
+若安装时写入了 PATH，卸载脚本会精确删除 `# Added by opentmd-cli installer` 标记行及其下一行
+`export PATH=...`（连同标记前的那个空行），不会误删文件中其他空行；原文件备份为
+`~/.bashrc.opentmd-uninstall.bak`。
 
 ## npm 安装的用户
 

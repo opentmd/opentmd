@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -201,6 +202,15 @@ func (m *Model) handleCopyCommand(args []string) {
 		clipOK, path, err := copyText(text)
 		m.reportCopyResult(text, clipOK, path, err)
 
+	case args[0] == "output" || args[0] == "shell" || args[0] == "tool":
+		text := m.agent.LastToolOutput()
+		if text == "" {
+			m.appendSystem("还没有工具/shell 输出")
+			return
+		}
+		clipOK, path, err := copyText(text)
+		m.reportCopyResult(text, clipOK, path, err)
+
 	case args[0] == "all":
 		text := m.conversationPlainText()
 		if text == "" {
@@ -210,9 +220,77 @@ func (m *Model) handleCopyCommand(args []string) {
 		clipOK, path, err := copyText(text)
 		m.reportCopyResult(text, clipOK, path, err)
 
+	case args[0] == "code" || args[0] == "block":
+		m.copyCodeBlock(args[1:])
+
 	default:
-		m.appendSystem("用法: /copy  |  /copy last  |  /copy all")
+		m.appendSystem("用法: /copy  |  /copy last  |  /copy output  |  /copy all  |  /copy code [N|all]")
 	}
+}
+
+// copyCodeBlock copies the Nth fenced code block of the last assistant reply,
+// or all blocks when n is "all".
+func (m *Model) copyCodeBlock(args []string) {
+	text := m.lastAssistantText()
+	if text == "" {
+		m.appendSystem("没有可复制的 AI 回复")
+		return
+	}
+	blocks := fencedCodeBlocks(text)
+	if len(blocks) == 0 {
+		m.appendSystem("最近的回复里没有代码块")
+		return
+	}
+	sel := "1"
+	if len(args) > 0 {
+		sel = strings.ToLower(args[0])
+	}
+	if sel == "all" {
+		joined := strings.Join(blocks, "\n\n")
+		clipOK, path, err := copyText(joined)
+		m.reportCopyResult(joined, clipOK, path, err)
+		return
+	}
+	n, err := strconv.Atoi(sel)
+	if err != nil || n < 1 || n > len(blocks) {
+		m.appendSystem(fmt.Sprintf("代码块编号需在 1..%d 之间（/copy code all 复制全部）", len(blocks)))
+		return
+	}
+	clipOK, path, cerr := copyText(blocks[n-1])
+	m.reportCopyResult(blocks[n-1], clipOK, path, cerr)
+}
+
+// fencedCodeBlocks extracts ``` fenced blocks, dropping the fence lines.
+func fencedCodeBlocks(text string) []string {
+	var blocks []string
+	var cur []string
+	inside := false
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") {
+			if inside {
+				blocks = append(blocks, strings.TrimRight(strings.Join(cur, "\n"), "\n"))
+				cur = nil
+				inside = false
+			} else {
+				inside = true
+			}
+			continue
+		}
+		if inside {
+			cur = append(cur, line)
+		}
+	}
+	if inside && len(cur) > 0 {
+		blocks = append(blocks, strings.TrimRight(strings.Join(cur, "\n"), "\n"))
+	}
+	out := blocks[:0]
+	for _, b := range blocks {
+		if strings.TrimSpace(b) != "" {
+			out = append(out, b)
+		}
+	}
+	return out
 }
 
 func (m *Model) handleExportCommand(args []string) {

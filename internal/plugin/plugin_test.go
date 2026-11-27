@@ -1,0 +1,1 @@
+../../tests/internal/plugin/plugin_test.go

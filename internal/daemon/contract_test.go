@@ -1,0 +1,1 @@
+../../tests/internal/daemon/contract_test.go

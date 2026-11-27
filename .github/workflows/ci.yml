@@ -29,6 +29,15 @@ jobs:
       - name: Build
         run: go build -v ./...
 
+      - name: Check test layout
+        run: ./scripts/check-test-layout.sh
+
+      - name: Check version gate
+        run: ./scripts/check-version.sh
+
+      - name: Check docs links
+        run: ./scripts/check-docs-links.sh
+
       - name: Test
         run: go test -v -count=1 ./...
 

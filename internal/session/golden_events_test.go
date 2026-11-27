@@ -1,0 +1,1 @@
+../../tests/internal/session/golden_events_test.go

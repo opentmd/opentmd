@@ -8,6 +8,7 @@
 |--------|------|------|
 | **全局** | `~/.opentmd/memory.md` | 用户偏好，跨项目共享 |
 | **项目** | `<root>/.opentmd/memory.md` | 项目相关约定，跟随项目 |
+| **本机** | `<root>/.opentmd/local/memory.md` | 只属于当前机器/工作区，首次写入自动生成 `local/.gitignore`，不提交 |
 
 ## 文件格式
 
@@ -27,14 +28,17 @@
 === MEMORY ===
 The user has asked you to remember these facts and preferences:
 
-[Global]
-- prefers tabs over spaces
+[Local]
+- this checkout uses port 5433
 
 [Project: myproj]
 - use pnpm only
+
+[Global]
+- prefers tabs over spaces
 ```
 
-超过 4000 字符会自动截断，并提示 `[...truncated, run /memory to review]`。
+顺序为 **Local → Project → Global**，因此预算截断时本机事实优先保留。超过 4000 字符会自动截断，并提示 `[...truncated, run /memory to review]`。
 
 ## TUI 命令
 
@@ -42,9 +46,11 @@ The user has asked you to remember these facts and preferences:
 |------|------|
 | `/remember <text>` | 记忆一条全局事实 |
 | `/remember project <text>` | 记忆一条项目事实 |
+| `/remember local <text>` | 记忆一条本机事实（不提交） |
 | `/forget <keyword>` | 删除包含 keyword 的全局记忆 |
 | `/forget project <keyword>` | 删除包含 keyword 的项目记忆 |
-| `/memory` | 查看所有记忆（全局 + 项目） |
+| `/forget local <keyword>` | 删除本机记忆中匹配项 |
+| `/memory` | 查看所有记忆（本机 + 项目 + 全局） |
 
 ## 实现
 
@@ -52,7 +58,7 @@ The user has asked you to remember these facts and preferences:
 
 | 文件 | 说明 |
 |------|------|
-| `store.go` | Store — Load / Append / RemoveMatching / FindMatching / MergedForPrompt |
+| `store.go` | Store — Load / Append / RemoveMatching / FindMatching / MergedForPromptWithLocal；`Local()` 返回本机层 |
 | `store_test.go` | 单元测试 |
 
 ## 相关

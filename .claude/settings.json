@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Grep",
+      "Glob",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(go test:*)",
+      "Bash(go build:*)",
+      "Bash(./scripts/check-test-layout.sh*)",
+      "Bash(./scripts/build.sh*)"
+    ]
+  }
+}

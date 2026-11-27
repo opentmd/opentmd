@@ -1,0 +1,6 @@
+{"header":{"created_at":"\u003ctime\u003e","id":"\u003cid\u003e","title":"New Session","version":2}}
+{"at":"\u003ctime\u003e","event":{"content":"hello","role":"user","title":"hello","type":"message"},"seq":1}
+{"at":"\u003ctime\u003e","event":{"content":"hi","role":"assistant","type":"message"},"seq":2}
+{"at":"\u003ctime\u003e","event":{"title":"golden","type":"rename"},"seq":3}
+{"at":"\u003ctime\u003e","event":{"messages":[{"content":"[Previous conversation summary]\nold","role":"user","summary":true,"timestamp":"\u003ctime\u003e"},{"content":"second","role":"user","timestamp":"\u003ctime\u003e"},{"content":"world","role":"assistant","timestamp":"\u003ctime\u003e"}],"type":"replace"},"seq":4}
+{"at":"\u003ctime\u003e","event":{"messages":[{"content":"[Previous conversation summary]\nold","role":"user","summary":true,"timestamp":"\u003ctime\u003e"}],"type":"replace"},"seq":5}

@@ -6,35 +6,40 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/opentmd/opentmd-cli/internal/agent"
 	"github.com/opentmd/opentmd-cli/internal/cliname"
 	"github.com/opentmd/opentmd-cli/internal/config"
+	"github.com/opentmd/opentmd-cli/internal/i18n"
 	"github.com/opentmd/opentmd-cli/internal/project"
+	"github.com/opentmd/opentmd-cli/internal/provider"
 	"github.com/opentmd/opentmd-cli/internal/session"
 	"github.com/opentmd/opentmd-cli/internal/setup"
-	"github.com/opentmd/opentmd-cli/internal/tui"
 	"github.com/opentmd/opentmd-cli/internal/trust"
+	"github.com/opentmd/opentmd-cli/internal/tui"
+	"github.com/opentmd/opentmd-cli/internal/version"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
 
 var (
-	promptFlag              string
-	promptFileFlag          string
-	dirFlag                 string
-	continueFlag            bool
-	verboseFlag             bool
-	modelFlag               string
-	providerFlag            string
-	loginProvider           string
-	loginOAuth              bool
-	trustFlag               bool
-	skipPermissionsFlag     bool
-
-	// Version is set at build time via -ldflags.
-	Version = "dev"
+	promptFlag          string
+	promptFileFlag      string
+	dirFlag             string
+	continueFlag        bool
+	verboseFlag         bool
+	modelFlag           string
+	providerFlag        string
+	loginProvider       string
+	loginOAuth          bool
+	trustFlag           bool
+	skipPermissionsFlag bool
 )
+
+// Version aliases internal/version for cobra and upgrade commands.
+// Prefer version.Version / version.String() in new code.
+var Version = version.Version
 
 func main() {
 	if err := rootCmd.Execute(); err != nil {
@@ -47,11 +52,14 @@ var rootCmd = &cobra.Command{
 	Use:     cliname.Current(),
 	Short:   "OpenTMD - AI coding assistant for the terminal",
 	Long:    "opentmd-cli is an open-source AI coding agent that runs in your terminal.",
-	Version: Version,
+	Version: version.Version,
 	RunE:    runDefault,
 }
 
 func init() {
+	// Keep cobra --version in sync if ldflags mutate version.Version after var init.
+	rootCmd.Version = version.String()
+	rootCmd.SetVersionTemplate("{{.Version}}\n")
 	rootCmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
 		return config.Ensure()
 	}
@@ -69,6 +77,7 @@ func init() {
 			"For use in CI/CD, eval harnesses, or when you trust the agent's built-in safety constraints.")
 	rootCmd.AddCommand(loginCmd)
 	rootCmd.AddCommand(configCmd)
+	configCmd.AddCommand(configTestCmd)
 	rootCmd.AddCommand(mcpCmd)
 	rootCmd.AddCommand(daemonCmd)
 
@@ -270,6 +279,64 @@ var configCmd = &cobra.Command{
 		}
 		return nil
 	},
+}
+
+var configTestCmd = &cobra.Command{
+	Use:   "test",
+	Short: "Probe the active provider endpoint and API key",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		cfg, err := config.Load()
+		if err != nil {
+			return err
+		}
+		name, pc, err := cfg.ActiveProvider()
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		res := provider.Probe(ctx, pc, cfg.Default.Model)
+		fmt.Printf("provider: %s\n", name)
+		fmt.Printf("model:    %s\n", cfg.Default.Model)
+		fmt.Printf("base_url: %s\n", res.BaseURL)
+		fmt.Printf("status:   %s\n", res.Status)
+		if res.HTTPStatus > 0 {
+			fmt.Printf("http:     %d\n", res.HTTPStatus)
+		}
+		if res.RetryAfter > 0 {
+			fmt.Printf("retry:    %s\n", res.RetryAfter)
+		}
+		if res.Message != "" && res.Message != "ok" {
+			fmt.Printf("detail:   %s\n", res.Message)
+		}
+		loc := i18n.Resolve(os.Getenv)
+		fmt.Printf("%s: %s\n", i18n.T(loc, i18n.MsgProbeMeaning), i18n.T(loc, probeMsgID(res.Status)))
+		if !res.OK() {
+			return fmt.Errorf("%s: %s (%s)", name, i18n.T(loc, i18n.MsgProviderNotReady), res.Status)
+		}
+		return nil
+	},
+}
+
+func probeMsgID(s provider.ProbeStatus) i18n.MsgID {
+	switch s {
+	case provider.ProbeReachable:
+		return i18n.MsgReachable
+	case provider.ProbeKeyRejected:
+		return i18n.MsgKeyRejected
+	case provider.ProbePaymentRequired:
+		return i18n.MsgPaymentRequired
+	case provider.ProbeModelMissing:
+		return i18n.MsgModelMissing
+	case provider.ProbeWrongPath:
+		return i18n.MsgWrongPath
+	case provider.ProbeRateLimited:
+		return i18n.MsgRateLimited
+	case provider.ProbeUnreachable:
+		return i18n.MsgUnreachable
+	default:
+		return i18n.MsgProbeError
+	}
 }
 
 func maskKey(key string) string {

@@ -1,6 +1,16 @@
 package llm
 
-import "sort"
+import (
+	"fmt"
+	"sort"
+)
+
+const (
+	// MaxToolCallSlots bounds how many distinct tool-call indexes a stream may
+	// open. MaxStreamDeltas bounds content/tool fragments per response.
+	MaxToolCallSlots = 256
+	MaxStreamDeltas  = 20000
+)
 
 type toolCallAccumulator struct {
 	byIndex map[int]*ToolCall
@@ -10,9 +20,15 @@ func newToolCallAccumulator() *toolCallAccumulator {
 	return &toolCallAccumulator{byIndex: map[int]*ToolCall{}}
 }
 
-func (a *toolCallAccumulator) add(d ToolCallDelta) {
+func (a *toolCallAccumulator) add(d ToolCallDelta) error {
 	tc := a.byIndex[d.Index]
 	if tc == nil {
+		if len(a.byIndex) >= MaxToolCallSlots {
+			return &ProviderError{
+				Code:    CodeTooManyToolSlots,
+				Message: fmt.Sprintf("more than %d distinct tool-call slots", MaxToolCallSlots),
+			}
+		}
 		tc = &ToolCall{}
 		a.byIndex[d.Index] = tc
 	}
@@ -23,6 +39,7 @@ func (a *toolCallAccumulator) add(d ToolCallDelta) {
 		tc.Name = d.Name
 	}
 	tc.Arguments += d.Arguments
+	return nil
 }
 
 func (a *toolCallAccumulator) finish() []ToolCall {
@@ -48,6 +65,7 @@ func CollectStream(ch <-chan StreamChunk, onChunk func(string) error) (*ChatResp
 	tools := newToolCallAccumulator()
 	sawTool := false
 	var usage Usage
+	deltas := 0
 
 	for chunk := range ch {
 		if chunk.Error != nil {
@@ -57,15 +75,25 @@ func CollectStream(ch <-chan StreamChunk, onChunk func(string) error) (*ChatResp
 			usage = chunk.Usage
 		}
 		if chunk.ToolDelta != nil {
+			deltas++
 			sawTool = true
-			tools.add(*chunk.ToolDelta)
+			if err := tools.add(*chunk.ToolDelta); err != nil {
+				return nil, err
+			}
 		}
 		if chunk.Content != "" {
+			deltas++
 			content += chunk.Content
 			if onChunk != nil && !sawTool {
 				if err := onChunk(chunk.Content); err != nil {
 					return nil, err
 				}
+			}
+		}
+		if deltas > MaxStreamDeltas {
+			return nil, &ProviderError{
+				Code:    CodeTooManyDeltas,
+				Message: fmt.Sprintf("more than %d stream fragments", MaxStreamDeltas),
 			}
 		}
 		if chunk.Done {

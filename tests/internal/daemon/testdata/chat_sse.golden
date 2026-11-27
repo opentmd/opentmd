@@ -1,0 +1,22 @@
+[
+  {
+    "event": "session",
+    "data": {
+      "session_id": "\u003csession\u003e"
+    }
+  },
+  {
+    "event": "text",
+    "data": {
+      "content": "Hello"
+    }
+  },
+  {
+    "event": "done",
+    "data": {
+      "session_id": "\u003csession\u003e",
+      "status": "ok",
+      "stop_reason": "complete"
+    }
+  }
+]
