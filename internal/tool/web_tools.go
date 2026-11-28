@@ -11,7 +11,7 @@ import (
 
 func (r *Runtime) registerWebTools() {
 	r.Register(llm.ToolDefinition{
-		Name: "web_search",
+		Name:        "web_search",
 		Description: "Search the web for documentation, APIs, libraries, or information not available locally.",
 		Parameters: objParam(map[string]any{
 			"query":       strParam("Search query"),
@@ -20,7 +20,7 @@ func (r *Runtime) registerWebTools() {
 	}, r.webSearch)
 
 	r.Register(llm.ToolDefinition{
-		Name: "web_fetch",
+		Name:        "web_fetch",
 		Description: "Fetch a public http(s) URL and return readable text content.",
 		Parameters: objParam(map[string]any{
 			"url":       strParam("URL to fetch"),
@@ -31,7 +31,7 @@ func (r *Runtime) registerWebTools() {
 
 func (r *Runtime) registerSemanticTools() {
 	r.Register(llm.ToolDefinition{
-		Name: "list_symbols",
+		Name:        "list_symbols",
 		Description: "List top-level symbols (functions, classes, types) in a source file with line ranges.",
 		Parameters: objParam(map[string]any{
 			"path": strParam("Source file path"),
@@ -39,7 +39,7 @@ func (r *Runtime) registerSemanticTools() {
 	}, r.listSymbols)
 
 	r.Register(llm.ToolDefinition{
-		Name: "read_symbol",
+		Name:        "read_symbol",
 		Description: "Read a named symbol from a source file with surrounding context lines.",
 		Parameters: objParam(map[string]any{
 			"path":          strParam("Source file path"),
@@ -51,7 +51,7 @@ func (r *Runtime) registerSemanticTools() {
 
 func (r *Runtime) registerDiagnosticsTool() {
 	r.Register(llm.ToolDefinition{
-		Name: "diagnostics",
+		Name:        "diagnostics",
 		Description: "Get real-time compiler/linter diagnostics from Language Server Protocol (gopls, rust-analyzer, typescript-language-server, pylsp, etc.).",
 		Parameters: objParam(map[string]any{
 			"path":     strParam("Optional file path to check"),

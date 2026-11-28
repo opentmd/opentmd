@@ -24,11 +24,11 @@ const (
 
 // Result is the outcome of an immediate upgrade.
 type Result struct {
-	From    string // version before, may be "dev"
-	Version string // version now installed
-	Exe     string // replaced executable path
-	Backup  string // path of the retained previous binary
-	Deferred bool  // true when applied on next start instead of immediately
+	From     string // version before, may be "dev"
+	Version  string // version now installed
+	Exe      string // replaced executable path
+	Backup   string // path of the retained previous binary
+	Deferred bool   // true when applied on next start instead of immediately
 }
 
 // VerifyChecksum compares the file at path against a hex sha256 digest.
@@ -58,9 +58,9 @@ func VerifyChecksum(path, want string) error {
 // SwapBinary atomically replaces exe with incoming using a 3-step rename that
 // keeps the previous binary as exe+".bak":
 //
-//	1. exe  → exe.bak
-//	2. incoming → exe
-//	3. (best effort) drop the stale rolling slot
+//  1. exe  → exe.bak
+//  2. incoming → exe
+//  3. (best effort) drop the stale rolling slot
 //
 // Steps 1 and 2 are the critical path; a failure after step 1 restores the
 // original so the install is never left without a working binary.

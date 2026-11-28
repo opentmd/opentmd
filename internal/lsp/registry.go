@@ -44,12 +44,12 @@ func normalizeExt(ext string) string {
 
 func (r *Registry) mergeDefaults() {
 	defaults := map[string]ServerConfig{
-		"rs":  {Command: "rust-analyzer", Args: nil, RootMarkers: []string{"Cargo.toml"}},
-		"ts":  {Command: "typescript-language-server", Args: []string{"--stdio"}, RootMarkers: []string{"tsconfig.json", "package.json"}},
-		"tsx": {Command: "typescript-language-server", Args: []string{"--stdio"}, RootMarkers: []string{"tsconfig.json"}},
-		"js":  {Command: "typescript-language-server", Args: []string{"--stdio"}, RootMarkers: []string{"package.json"}},
-		"py":  {Command: "pylsp", Args: nil, RootMarkers: []string{"pyproject.toml", "setup.py"}},
-		"go":  {Command: "gopls", Args: []string{"serve"}, RootMarkers: []string{"go.mod"}},
+		"rs":   {Command: "rust-analyzer", Args: nil, RootMarkers: []string{"Cargo.toml"}},
+		"ts":   {Command: "typescript-language-server", Args: []string{"--stdio"}, RootMarkers: []string{"tsconfig.json", "package.json"}},
+		"tsx":  {Command: "typescript-language-server", Args: []string{"--stdio"}, RootMarkers: []string{"tsconfig.json"}},
+		"js":   {Command: "typescript-language-server", Args: []string{"--stdio"}, RootMarkers: []string{"package.json"}},
+		"py":   {Command: "pylsp", Args: nil, RootMarkers: []string{"pyproject.toml", "setup.py"}},
+		"go":   {Command: "gopls", Args: []string{"serve"}, RootMarkers: []string{"go.mod"}},
 		"java": {Command: "jdtls", Args: nil, RootMarkers: []string{"pom.xml", "build.gradle"}},
 	}
 	for k, v := range defaults {

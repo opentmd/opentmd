@@ -2,11 +2,11 @@ package config
 
 // ProviderPreset describes a built-in LLM provider option for setup wizard.
 type ProviderPreset struct {
-	Name        string
-	Label       string
-	BaseURL     string
+	Name         string
+	Label        string
+	BaseURL      string
 	DefaultModel string
-	NeedAPIKey  bool
+	NeedAPIKey   bool
 }
 
 // ProviderPresets lists supported providers (OpenAI-compatible APIs).

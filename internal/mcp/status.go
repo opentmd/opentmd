@@ -17,7 +17,7 @@ type ServerStatusEntry struct {
 
 type StatusReport struct {
 	Servers []ServerStatusEntry `json:"servers"`
-	Text    string            `json:"text"`
+	Text    string              `json:"text"`
 }
 
 func ProbeStatus(ctx context.Context, workDir string) StatusReport {

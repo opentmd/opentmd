@@ -4,14 +4,14 @@ import "fmt"
 
 // Per 1M tokens (USD). Best-effort estimates for /cost display.
 var perMillion = map[string]struct{ In, Out float64 }{
-	"deepseek":       {0.27, 1.10},
-	"deepseek-chat":  {0.27, 1.10},
-	"openai":         {2.50, 10.0},
-	"gpt-4o":         {2.50, 10.0},
-	"claude":         {3.0, 15.0},
-	"glm":            {0.50, 0.50},
-	"qwen":           {0.80, 2.0},
-	"ollama":         {0, 0},
+	"deepseek":      {0.27, 1.10},
+	"deepseek-chat": {0.27, 1.10},
+	"openai":        {2.50, 10.0},
+	"gpt-4o":        {2.50, 10.0},
+	"claude":        {3.0, 15.0},
+	"glm":           {0.50, 0.50},
+	"qwen":          {0.80, 2.0},
+	"ollama":        {0, 0},
 }
 
 func EstimateCost(provider, model string, prompt, completion int) float64 {

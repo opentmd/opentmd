@@ -126,15 +126,13 @@ jobs:
           go-version-file: go.mod
           check-latest: true
 
-      - name: Install govulncheck
-        # Track latest so the scanner supports the repo's Go toolchain.
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
-
-      - name: Run govulncheck
+      - name: Install and run govulncheck
         # Non-blocking while stdlib findings depend on the pinned Go toolchain.
         # Triage and upgrade Go before making this a required gate.
         continue-on-error: true
-        run: govulncheck ./...
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
 
   vscode:
     name: VS Code extension
