@@ -38,20 +38,20 @@ opentmd --continue
 npm uninstall -g @opentmd/cli
 
 # 或使用脚本卸载（可保留/删除配置）
-curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd/main/scripts/uninstall.sh | bash
 ```
 
 ## curl 安装（无需 Node.js）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd/main/scripts/install.sh | bash
 ```
 
 ## 版本对应
 
-npm 版本号与 GitHub Release 一致。详见 [Releases](https://github.com/opentmd/opentmd-cli/releases)。
+npm 版本号与 GitHub Release 一致。详见 [Releases](https://github.com/opentmd/opentmd/releases)。
 
 ## 链接
 
-- [源码仓库](https://github.com/opentmd/opentmd-cli)
-- [文档](https://github.com/opentmd/opentmd-cli#readme)
+- [源码仓库](https://github.com/opentmd/opentmd)
+- [文档](https://github.com/opentmd/opentmd#readme)

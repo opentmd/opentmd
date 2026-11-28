@@ -1,6 +1,6 @@
 # OpenTMD-Cli
 
-[![CI](https://github.com/opentmd/opentmd-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/opentmd/opentmd-cli/actions/workflows/ci.yml)
+[![CI](https://github.com/opentmd/opentmd/actions/workflows/ci.yml/badge.svg)](https://github.com/opentmd/opentmd/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-www.opentmd.com-4fd1c5)](https://www.opentmd.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![npm](https://img.shields.io/npm/v/@opentmd/cli.svg)](https://www.npmjs.com/package/@opentmd/cli)
@@ -15,7 +15,7 @@ Headless、Daemon、WebUI 与 VS Code 前端，以及 MCP、LSP、Skills、Hooks
 
 ```bash
 # curl 一键安装（Linux / macOS）
-curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd/main/scripts/install.sh | bash
 
 # npm 全局安装（Linux / macOS / Windows）
 npm install -g @opentmd/cli
@@ -43,7 +43,7 @@ opentmd -c   # 继续最近 session
 ### 卸载
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd/main/scripts/uninstall.sh | bash
 npm uninstall -g @opentmd/cli   # npm 用户
 ```
 
@@ -145,7 +145,7 @@ npm uninstall -g @opentmd/cli   # npm 用户
 | `/new` `/usage` `/q` `/auto` `/sync` `/app` | 常用别名：`/session` `/cost` `/quit` `/auto-run` `/reload` `/webui` |
 | `!<cmd>` `$<skill>` | 输入前缀：本机执行 shell（不进模型上下文） / Skills 快捷调用 |
 
-完整列表见 [使用指南](docs/user-guide/usage.md)。
+完整列表见 [使用指南](https://www.opentmd.com/zh/usage.html)。
 
 ## CLI 参数
 
@@ -165,16 +165,17 @@ npm uninstall -g @opentmd/cli   # npm 用户
 
 | 文档 | 说明 |
 |------|------|
-| [在线文档](https://www.opentmd.com) | GitHub Pages 站点（www.opentmd.com） |
-| [文档中心](docs/README.md) | 全部文档索引 |
-| [安装指南](docs/user-guide/installation.md) | curl / npm / 源码 |
-| [使用指南](docs/user-guide/usage.md) | TUI、Headless、记忆、压缩 |
-| [命令参考](docs/user-guide/commands.md) | CLI 参数与 TUI 斜杠命令 |
-| [配置指南](docs/user-guide/configuration.md) | config.toml、环境变量、LSP |
-| [架构设计](docs/architecture/overview.md) | 模块与数据流 |
-| [构建指南](docs/development/build.md) · [脚本参考](docs/development/scripts.md) | 编译、测试、脚本参数 |
-| [测试指南](docs/development/testing.md) | 测试层次与约定 |
-| [DNS 配置](docs/site/DNS.md) | 自定义域名设置 |
+| [在线文档](https://www.opentmd.com) | 文档站点（www.opentmd.com） |
+| [文档源码](https://github.com/opentmd/opentmd-docs) | 独立文档仓库 `opentmd-docs` |
+| [安装指南](https://www.opentmd.com/zh/installation.html) | curl / npm / 源码 |
+| [卸载指南](https://www.opentmd.com/zh/uninstall.html) | 分组卸载、备份与回滚 |
+| [使用指南](https://www.opentmd.com/zh/usage.html) | TUI、Headless、记忆、压缩 |
+| [命令参考](https://www.opentmd.com/zh/commands.html) | CLI 参数与 TUI 斜杠命令 |
+| [配置指南](https://www.opentmd.com/zh/configuration.html) | config.toml、环境变量、LSP |
+| [架构设计](https://www.opentmd.com/zh/overview.html) | 模块与数据流 |
+| [构建指南](https://www.opentmd.com/zh/build.html) · [脚本参考](https://www.opentmd.com/zh/scripts.html) | 编译、测试、脚本参数 |
+| [测试指南](https://www.opentmd.com/zh/testing.html) | 测试层次与约定 |
+| [DNS 配置](https://github.com/opentmd/opentmd-docs/blob/main/site/DNS.md) | 自定义域名设置 |
 
 ## 社区与治理
 
@@ -185,7 +186,7 @@ npm uninstall -g @opentmd/cli   # npm 用户
 | [SECURITY.md](SECURITY.md) | 漏洞私密报告与安全边界 |
 | [SUPPORT.md](SUPPORT.md) | 提问、反馈与支持渠道 |
 | [CHANGELOG.md](CHANGELOG.md) | 版本变更记录 |
-| [Discussions](https://github.com/opentmd/opentmd-cli/discussions) | 问答与经验分享 |
+| [Discussions](https://github.com/opentmd/opentmd/discussions) | 问答与经验分享 |
 
 ## 开发
 
@@ -196,8 +197,8 @@ npm uninstall -g @opentmd/cli   # npm 用户
 go test ./...
 ```
 
-脚本一览与全部参数见 [脚本参考](docs/development/scripts.md)。
+脚本一览与全部参数见 [脚本参考](https://www.opentmd.com/zh/scripts.html)。
 
 ## License
 
-See [LICENSE](LICENSE).
+[MIT](LICENSE) · SPDX: `MIT` · Copyright (c) 2026 OpenTMD Contributors

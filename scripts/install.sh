@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # opentmd-cli 一键安装脚本
 #
-#   curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd/main/scripts/install.sh | bash
 #   curl -fsSL .../install.sh | bash -s -- --version v0.1.0
 #
 # 环境变量:
 #   OPENTMD_VERSION      版本 tag (default: 自动检测 latest release)
-#   OPENTMD_REPO         GitHub 仓库 (default: opentmd/opentmd-cli)
+#   OPENTMD_REPO         GitHub 仓库 (default: opentmd/opentmd)
 #   OPENTMD_INSTALL_DIR  安装目录 (default: /usr/local/bin 或 ~/.local/bin)
 #   OPENTMD_NO_PATH_EDIT 设为 1 跳过 shell rc PATH 写入
 #   OPENTMD_SKIP_VERIFY  设为 1 跳过 sha256 校验（不推荐）
@@ -22,7 +22,7 @@ fi
 set -eu
 set -o pipefail 2>/dev/null || true
 
-OPENTMD_REPO="${OPENTMD_REPO:-opentmd/opentmd-cli}"
+OPENTMD_REPO="${OPENTMD_REPO:-opentmd/opentmd}"
 BINARY_NAME="opentmd"
 INSTALLER_MARKER="# Added by opentmd-cli installer"
 REPO_API="https://api.github.com/repos/${OPENTMD_REPO}/releases/latest"

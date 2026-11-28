@@ -3,10 +3,10 @@
   "version": "0.0.0-dev",
   "description": "Open-source terminal AI coding assistant — connect any LLM, edit code, run commands",
   "keywords": ["ai", "coding", "cli", "agent", "terminal", "llm", "opentmd"],
-  "homepage": "https://github.com/opentmd/opentmd-cli",
+  "homepage": "https://github.com/opentmd/opentmd",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/opentmd/opentmd-cli.git"
+    "url": "git+https://github.com/opentmd/opentmd.git"
   },
   "license": "MIT",
   "author": "OpenTMD",

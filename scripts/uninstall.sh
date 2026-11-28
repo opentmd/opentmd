@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # opentmd-cli 卸载脚本
 #
-#   curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/uninstall.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd/main/scripts/uninstall.sh | bash
 #
 # 选项:
 #   --yes         跳过交互（G1=yes, G2=no, G3=yes）

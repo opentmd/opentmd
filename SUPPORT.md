@@ -10,9 +10,9 @@
 
 | 场景 | 去处 |
 |---|---|
-| 使用问题、想法、展示 | [GitHub Discussions](https://github.com/opentmd/opentmd-cli/discussions) |
-| 可复现的 bug | [Bug report](https://github.com/opentmd/opentmd-cli/issues/new?template=bug_report.yml) |
-| 功能建议 | [Feature request](https://github.com/opentmd/opentmd-cli/issues/new?template=feature_request.yml) |
+| 使用问题、想法、展示 | [GitHub Discussions](https://github.com/opentmd/opentmd/discussions) |
+| 可复现的 bug | [Bug report](https://github.com/opentmd/opentmd/issues/new?template=bug_report.yml) |
+| 功能建议 | [Feature request](https://github.com/opentmd/opentmd/issues/new?template=feature_request.yml) |
 | 安全漏洞 | **不要开公开 issue**，见 [SECURITY.md](SECURITY.md) |
 | 贡献代码 | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
