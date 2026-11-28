@@ -21,7 +21,7 @@ import (
 	"github.com/opentmd/opentmd-cli/internal/version"
 )
 
-const DefaultRepo = "opentmd/opentmd-cli"
+const DefaultRepo = "opentmd/opentmd"
 
 type Options struct {
 	Repo       string // owner/name, default OPENTMD_REPO or DefaultRepo
@@ -122,9 +122,9 @@ func latestForChannel(ctx context.Context, o Options) (string, error) {
 		return "", fmt.Errorf("query releases: HTTP %d", resp.StatusCode)
 	}
 	var body []struct {
-		Tag    string `json:"tag_name"`
-		Draft  bool   `json:"draft"`
-		Pre    bool   `json:"prerelease"`
+		Tag   string `json:"tag_name"`
+		Draft bool   `json:"draft"`
+		Pre   bool   `json:"prerelease"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return "", err
@@ -283,7 +283,9 @@ func replaceFile(path string, data []byte) error {
 		return err
 	}
 	if err := os.Rename(tmpName, path); err != nil {
-		os.Rename(old, path)
+		if rbErr := os.Rename(old, path); rbErr != nil {
+			return fmt.Errorf("replace %s: %w (restore failed: %v)", path, err, rbErr)
+		}
 		os.Remove(tmpName)
 		return err
 	}

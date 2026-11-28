@@ -36,7 +36,9 @@ func (p *scriptedProvider) Complete(_ context.Context, req llm.ChatRequest) (*ll
 
 func TestSubAgentReadOnlyAndReport(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("secret-token\n"), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("secret-token\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	rt, err := tool.NewRuntime(dir, tool.Options{Config: config.DefaultConfig(), OnApproval: permission.AutoHandler()})
 	if err != nil {
 		t.Fatal(err)

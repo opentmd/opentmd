@@ -13,7 +13,9 @@ func TestDetect(t *testing.T) {
 	if Detect(dir) != nil {
 		t.Fatal("empty dir should detect nothing")
 	}
-	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n"), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if d := Detect(dir); len(d) != 2 || d[0] != "go build ./..." {
 		t.Fatalf("go: %v", d)
 	}

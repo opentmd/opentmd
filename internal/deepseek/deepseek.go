@@ -309,7 +309,6 @@ func (c *Client) readStream(ctx context.Context, body io.ReadCloser, ch chan<- l
 	scanner.Buffer(make([]byte, 64*1024), maxSSELineBytes)
 
 	sawData := false
-	sawTerminal := false
 	var preview strings.Builder
 
 	for scanner.Scan() {
@@ -328,7 +327,6 @@ func (c *Client) readStream(ctx context.Context, body io.ReadCloser, ch chan<- l
 		notifyTouch(touch)
 		sawData = true
 		if data == "[DONE]" {
-			sawTerminal = true
 			ch <- llm.StreamChunk{Done: true}
 			return
 		}
@@ -364,7 +362,6 @@ func (c *Client) readStream(ctx context.Context, body io.ReadCloser, ch chan<- l
 			}}
 		}
 		if choice.FinishReason != nil && *choice.FinishReason != "" {
-			sawTerminal = true
 			ch <- llm.StreamChunk{Done: true}
 			return
 		}
@@ -395,13 +392,13 @@ func (c *Client) readStream(ctx context.Context, body io.ReadCloser, ch chan<- l
 		}}
 		return
 	}
-	if !sawTerminal {
-		ch <- llm.StreamChunk{Error: &llm.ProviderError{
-			Code:      llm.CodeTransport,
-			Retryable: true,
-			Message:   "stream ended without finish_reason or [DONE]",
-		}}
-	}
+	// Both terminal branches return above, so reaching this point means the
+	// stream ended without a finish_reason or [DONE].
+	ch <- llm.StreamChunk{Error: &llm.ProviderError{
+		Code:      llm.CodeTransport,
+		Retryable: true,
+		Message:   "stream ended without finish_reason or [DONE]",
+	}}
 }
 
 func notifyTouch(ch chan<- struct{}) {

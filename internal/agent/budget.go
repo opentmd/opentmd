@@ -82,9 +82,7 @@ func pathsFromUnifiedDiff(patch string) []string {
 		switch {
 		case strings.HasPrefix(line, "+++ "):
 			p := strings.TrimSpace(strings.TrimPrefix(line, "+++ "))
-			if strings.HasPrefix(p, "b/") {
-				p = strings.TrimPrefix(p, "b/")
-			}
+			p = strings.TrimPrefix(p, "b/")
 			// Drop optional timestamp tab suffix: "path\t2024-01-01 ..."
 			if i := strings.IndexByte(p, '\t'); i >= 0 {
 				p = p[:i]
@@ -94,9 +92,7 @@ func pathsFromUnifiedDiff(patch string) []string {
 			fields := strings.Fields(line)
 			if len(fields) >= 4 {
 				p := fields[3]
-				if strings.HasPrefix(p, "b/") {
-					p = strings.TrimPrefix(p, "b/")
-				}
+				p = strings.TrimPrefix(p, "b/")
 				add(p)
 			}
 		}

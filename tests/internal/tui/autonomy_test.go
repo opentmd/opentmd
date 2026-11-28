@@ -52,10 +52,14 @@ func TestGitOutputTruncates(t *testing.T) {
 	}
 	run("init", "-q")
 	f := filepath.Join(dir, "a.txt")
-	os.WriteFile(f, []byte("one\n"), 0o644)
+	if err := os.WriteFile(f, []byte("one\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	run("add", ".")
 	run("commit", "-qm", "init")
-	os.WriteFile(f, []byte(strings.Repeat("line\n", 200)), 0o644)
+	if err := os.WriteFile(f, []byte(strings.Repeat("line\n", 200)), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	out, err := gitOutput(dir, 50, diffArgs(nil, false)...)
 	if err != nil || !strings.HasSuffix(out, "[已截断]") {
 		t.Fatalf("expected truncated diff, got %q err=%v", out, err)

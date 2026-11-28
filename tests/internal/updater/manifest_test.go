@@ -138,8 +138,8 @@ func TestEndpointsAssetURLAndEnvOverride(t *testing.T) {
 }
 
 func TestDefaultEndpointsGitHub(t *testing.T) {
-	ep := DefaultEndpoints("opentmd/opentmd-cli", "0.1.0")
-	want := "https://github.com/opentmd/opentmd-cli/releases/latest/download/latest.json"
+	ep := DefaultEndpoints("opentmd/opentmd", "0.1.0")
+	want := "https://github.com/opentmd/opentmd/releases/latest/download/latest.json"
 	if ep.ManifestURL != want {
 		t.Errorf("ManifestURL = %q, want %q", ep.ManifestURL, want)
 	}

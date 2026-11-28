@@ -7,6 +7,20 @@ import (
 	"testing"
 )
 
+func mustWriteFile(t *testing.T, path, data string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mustMkdirAll(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
 const fixtureA = `package svc
 
 import "example.com/app/util"
@@ -34,10 +48,10 @@ func Log(s string) {}
 func newFixture(t *testing.T) *Index {
 	t.Helper()
 	dir := t.TempDir()
-	os.MkdirAll(filepath.Join(dir, "svc"), 0o755)
-	os.MkdirAll(filepath.Join(dir, "util"), 0o755)
-	os.WriteFile(filepath.Join(dir, "svc", "a.go"), []byte(fixtureA), 0o644)
-	os.WriteFile(filepath.Join(dir, "util", "b.go"), []byte(fixtureB), 0o644)
+	mustMkdirAll(t, filepath.Join(dir, "svc"))
+	mustMkdirAll(t, filepath.Join(dir, "util"))
+	mustWriteFile(t, filepath.Join(dir, "svc", "a.go"), fixtureA)
+	mustWriteFile(t, filepath.Join(dir, "util", "b.go"), fixtureB)
 	idx := NewIndex(dir)
 	if err := idx.Build(); err != nil {
 		t.Fatal(err)
@@ -102,7 +116,7 @@ func TestMarkDirtyRebuildsOnQuery(t *testing.T) {
 		t.Fatalf("unexpected: %s", out)
 	}
 	src := fixtureA + "\nfunc Extra() { newcall() }\nfunc newcall() {}\n"
-	os.WriteFile(filepath.Join(idx.workDir, "svc", "a.go"), []byte(src), 0o644)
+	mustWriteFile(t, filepath.Join(idx.workDir, "svc", "a.go"), src)
 	idx.MarkDirty()
 	if out := idx.TraceCallers("newcall"); !strings.Contains(out, "Extra") {
 		t.Fatalf("index not refreshed: %s", out)

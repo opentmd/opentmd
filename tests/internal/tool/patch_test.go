@@ -22,7 +22,9 @@ func TestApplyPatchAndStatus(t *testing.T) {
 		}
 	}
 	run("init", "-q")
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\ntwo\n"), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\ntwo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	r := &Runtime{Registry: *NewRegistry(dir)}
 
 	patch := "--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,2 @@\n one\n-two\n+three\n"

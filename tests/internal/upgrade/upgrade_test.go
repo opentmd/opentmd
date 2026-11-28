@@ -38,26 +38,44 @@ func TestRunReplacesBinary(t *testing.T) {
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	payload := []byte("new-binary")
-	tw.WriteHeader(&tar.Header{Name: "opentmd", Mode: 0o755, Size: int64(len(payload)), Typeflag: tar.TypeReg})
-	tw.Write(payload)
-	tw.Close()
-	gz.Close()
+	if err := tw.WriteHeader(&tar.Header{Name: "opentmd", Mode: 0o755, Size: int64(len(payload)), Typeflag: tar.TypeReg}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write(payload); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
 	sum := sha256.Sum256(buf.Bytes())
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/repos/o/r/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `{"tag_name":"v2.0.0"}`)
+		if _, err := fmt.Fprint(w, `{"tag_name":"v2.0.0"}`); err != nil {
+			t.Errorf("write response: %v", err)
+		}
 	})
 	asset := "/o/r/releases/download/v2.0.0/opentmd_linux_amd64.tar.gz"
-	mux.HandleFunc(asset, func(w http.ResponseWriter, _ *http.Request) { w.Write(buf.Bytes()) })
+	mux.HandleFunc(asset, func(w http.ResponseWriter, _ *http.Request) {
+		if _, err := w.Write(buf.Bytes()); err != nil {
+			t.Errorf("write asset: %v", err)
+		}
+	})
 	mux.HandleFunc(asset+".sha256", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, "%s  x\n", hex.EncodeToString(sum[:]))
+		if _, err := fmt.Fprintf(w, "%s  x\n", hex.EncodeToString(sum[:])); err != nil {
+			t.Errorf("write response: %v", err)
+		}
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
 	exe := filepath.Join(t.TempDir(), "opentmd")
-	os.WriteFile(exe, []byte("old"), 0o755)
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	o := Options{Repo: "o/r", APIBase: srv.URL, ReleaseURL: srv.URL, Current: "1.0.0", Exe: exe, GOOS: "linux", GOARCH: "amd64"}
 
 	res, err := Run(context.Background(), o, true, false)
@@ -78,14 +96,17 @@ func TestRunReplacesBinary(t *testing.T) {
 	}
 }
 
-
 func TestLatestForChannel(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/repos/o/r/releases", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `[{"tag_name":"v0.2.0-beta.2","prerelease":true},{"tag_name":"v0.2.0","prerelease":false},{"tag_name":"v0.3.0-beta.1","prerelease":true}]`)
+		if _, err := fmt.Fprint(w, `[{"tag_name":"v0.2.0-beta.2","prerelease":true},{"tag_name":"v0.2.0","prerelease":false},{"tag_name":"v0.3.0-beta.1","prerelease":true}]`); err != nil {
+			t.Errorf("write response: %v", err)
+		}
 	})
 	mux.HandleFunc("/repos/o/r/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `{"tag_name":"v0.2.0"}`)
+		if _, err := fmt.Fprint(w, `{"tag_name":"v0.2.0"}`); err != nil {
+			t.Errorf("write response: %v", err)
+		}
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()

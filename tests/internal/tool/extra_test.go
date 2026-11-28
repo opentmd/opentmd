@@ -28,10 +28,24 @@ func jsonArg(t *testing.T, v any) json.RawMessage {
 	return data
 }
 
+func mustWriteFile(t *testing.T, path, data string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mustMkdirAll(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestParallelEditFiles(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("alpha\nbeta\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "b.txt"), []byte("gamma\n"), 0o644)
+	mustWriteFile(t, filepath.Join(dir, "a.txt"), "alpha\nbeta\n")
+	mustWriteFile(t, filepath.Join(dir, "b.txt"), "gamma\n")
 	r := testRuntime(t, dir)
 	ctx := context.Background()
 
@@ -66,7 +80,7 @@ func TestParallelEditFiles(t *testing.T) {
 	}
 
 	// Ambiguous match without replace_all is rejected.
-	os.WriteFile(filepath.Join(dir, "c.txt"), []byte("x x\n"), 0o644)
+	mustWriteFile(t, filepath.Join(dir, "c.txt"), "x x\n")
 	args = jsonArg(t, map[string]any{"edits": []map[string]any{
 		{"path": "c.txt", "old_string": "x", "new_string": "y"},
 	}})
@@ -260,11 +274,11 @@ func TestRecallAndListSessions(t *testing.T) {
 
 func TestRepoArchitecture(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/x\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n"), 0o644)
-	os.MkdirAll(filepath.Join(dir, "internal", "pkg"), 0o755)
-	os.WriteFile(filepath.Join(dir, "internal", "pkg", "x.go"), []byte("package pkg\n"), 0o644)
-	os.MkdirAll(filepath.Join(dir, "node_modules", "dep"), 0o755)
+	mustWriteFile(t, filepath.Join(dir, "go.mod"), "module example.com/x\n")
+	mustWriteFile(t, filepath.Join(dir, "main.go"), "package main\n")
+	mustMkdirAll(t, filepath.Join(dir, "internal", "pkg"))
+	mustWriteFile(t, filepath.Join(dir, "internal", "pkg", "x.go"), "package pkg\n")
+	mustMkdirAll(t, filepath.Join(dir, "node_modules", "dep"))
 
 	r := testRuntime(t, dir)
 	out, err := r.repoArchitecture(context.Background(), jsonArg(t, map[string]any{"depth": 2}))
@@ -286,7 +300,7 @@ func TestRepoArchitecture(t *testing.T) {
 
 func TestTodoSources(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "a.go"), []byte("package a\n// TODO(alice): handle nil\n// FIXME later\n"), 0o644)
+	mustWriteFile(t, filepath.Join(dir, "a.go"), "package a\n// TODO(alice): handle nil\n// FIXME later\n")
 	r := testRuntime(t, dir)
 	out, err := r.todoSources(context.Background(), jsonArg(t, map[string]any{"max_results": 10}))
 	if err != nil {
@@ -306,11 +320,11 @@ func TestTodoSources(t *testing.T) {
 
 func TestImportPatch(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\ntwo\n"), 0o644)
+	mustWriteFile(t, filepath.Join(dir, "a.txt"), "one\ntwo\n")
 	r := testRuntime(t, dir)
 	patch := "--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,2 @@\n one\n-two\n+three\n"
 	patchPath := filepath.Join(dir, "change.patch")
-	os.WriteFile(patchPath, []byte(patch), 0o644)
+	mustWriteFile(t, patchPath, patch)
 
 	ctx := context.Background()
 	out, err := r.importPatch(ctx, jsonArg(t, map[string]any{"path": "change.patch", "check_only": true}))
