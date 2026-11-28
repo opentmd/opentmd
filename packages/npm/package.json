@@ -6,7 +6,7 @@
   "homepage": "https://github.com/opentmd/opentmd",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/opentmd/opentmd.git"
+    "url": "https://github.com/opentmd/opentmd"
   },
   "license": "MIT",
   "author": "OpenTMD",

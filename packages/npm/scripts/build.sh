@@ -21,9 +21,11 @@ fi
 
 NPM_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$(cd "${NPM_DIR}/../.." && pwd)"
-REPO="${OPENTMD_REPO:-opentmd/opentmd-cli}"
+REPO="${OPENTMD_REPO:-opentmd/opentmd}"
 LOCAL_DIST="${LOCAL_DIST:-${ROOT}/dist}"
 RELEASE_BASE="https://github.com/${REPO}/releases/download/v${TAG_VERSION}"
+# npm provenance requires package.json repository.url to match the GitHub repo URL.
+REPO_URL="https://github.com/${REPO}"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
@@ -55,6 +57,11 @@ publish_platform() {
   "version": "${VERSION}",
   "description": "OpenTMD CLI binary for ${npm_os}/${npm_cpu}",
   "license": "MIT",
+  "homepage": "${REPO_URL}",
+  "repository": {
+    "type": "git",
+    "url": "${REPO_URL}"
+  },
   "os": ["${npm_os}"],
   "cpu": ["${npm_cpu}"],
   "files": ["bin/"],
@@ -161,6 +168,8 @@ node -e "
 const fs = require('fs');
 const pkg = JSON.parse(fs.readFileSync('${CORE_DIR}/package.json', 'utf8'));
 pkg.version = '${VERSION}';
+pkg.homepage = '${REPO_URL}';
+pkg.repository = { type: 'git', url: '${REPO_URL}' };
 pkg.optionalDependencies = {
   '@opentmd/cli-darwin-arm64': '${VERSION}',
   '@opentmd/cli-darwin-x64': '${VERSION}',
