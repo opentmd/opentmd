@@ -319,7 +319,8 @@ jobs:
     needs: create-release
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: Configure NPM
+    # Secret lives in the GitHub Environment named "NPM" (Settings → Environments → NPM).
+    environment: NPM
     permissions:
       contents: read
       id-token: write
@@ -343,9 +344,9 @@ jobs:
             echo "NPM token loaded from environment variable"
           else
             echo "::error::NPM_TOKEN is missing."
-            echo "::error::1) Settings → Environments → Configure NPM → Environment secrets → NPM_TOKEN"
+            echo "::error::1) Settings → Environments → NPM → Environment secrets → NPM_TOKEN"
             echo "::error::2) Or Settings → Secrets and variables → Actions → Repository secrets → NPM_TOKEN"
-            echo "::error::3) If secret exists but is still empty, open Configure NPM → Deployment branches and tags"
+            echo "::error::3) If secret exists but is still empty, open NPM → Deployment branches and tags"
             echo "::error::   set to 'No restriction' or add tag pattern: v*"
             exit 1
           fi
