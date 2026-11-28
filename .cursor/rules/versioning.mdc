@@ -13,4 +13,4 @@ alwaysApply: true
 - 构建注入包路径：`github.com/opentmd/opentmd-cli/internal/version`。
 - 升级通道：`stable` / `beta` / `nightly`（`OPENTMD_CHANNEL` 或
   `opentmd upgrade --channel`）。
-- 提交前可跑 `./scripts/check-version.sh`。详见 `docs/development/versioning.md`。
+- 提交前可跑 `./scripts/check-version.sh`。详见 `../opentmd-docs/development/versioning.md`。

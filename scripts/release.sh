@@ -9,6 +9,8 @@
 #   ./scripts/release.sh check            # run version gate
 #
 # Does not push. After tag: git push origin vX.Y.Z
+# Pushing the tag triggers .github/workflows/release.yml, which runs CI-equivalent
+# tests (test/race/lint/vscode) before cross-build and publish.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -112,6 +114,7 @@ case "$cmd" in
     git tag -a "$tag" -m "OpenTMD ${tag}"
     ok "created annotated tag ${tag}"
     note "push with: git push origin ${tag}"
+    note "GitHub Release CI will run test/race/lint/vscode before publishing"
     ;;
   -h|--help|help)
     usage

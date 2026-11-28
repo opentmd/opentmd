@@ -23,7 +23,7 @@ packages/npm/          — npm 分发（@opentmd/cli）
 extensions/            — VS Code 扩展
 docker/                — Docker 部署
 scripts/               — install / build / deploy / uninstall
-docs/                  — 文档中心
+docs/                  — 内部资料（PRD/roadmap/atomcode）；对外文档在 ../opentmd-docs
 ```
 
 ## 测试文件强制约定
@@ -31,7 +31,9 @@ docs/                  — 文档中心
 - **所有**测试实体必须放在 `tests/`（按被测包路径镜像），禁止在 `internal/`、`cmd/` 等包目录新建真实 `*_test.go` / `testdata`。
 - 包目录只保留相对符号链接，例如 `internal/agent/budget_test.go` → `../../tests/internal/agent/budget_test.go`。
 - 新增测试后运行 `./scripts/check-test-layout.sh`；CI 与 `./scripts/build.sh --test` 会强制检查。
-- 改动文档后运行 `./scripts/check-docs-links.sh`：校验相对链接可达，并检查 `docs/site/nav.json` 是否漏登记 `docs/{user-guide,architecture,development}/**/*.md`。
+- 改动本仓库 `docs/` 后运行 `./scripts/check-docs-links.sh`：校验内部文档相对链接可达。
+- 对外文档（`user-guide`/`architecture`/`development`/`site`）在独立仓库 `opentmd-docs`，
+  在那边运行它自己的 `scripts/check-docs-links.sh`（含 `site/nav.json` 完整性检查）。
 - 详见 `tests/README.md`、`.cursor/rules/test-location.mdc`。
 
 ## AI 协作资产（skills / agents / rules）
@@ -60,8 +62,8 @@ npm install -g @opentmd/cli
 ./opentmd --help
 ```
 
-发布与版本策略见 [docs/development/versioning.md](docs/development/versioning.md)、
-[docs/development/release.md](docs/development/release.md)。
+发布与版本策略见 [版本管理](https://github.com/opentmd/opentmd-docs/blob/main/development/versioning.md)、
+[发布指南](https://github.com/opentmd/opentmd-docs/blob/main/development/release.md)。
 
 ## 构建与测试
 
@@ -72,7 +74,7 @@ npm install -g @opentmd/cli
 ./scripts/release.sh bump patch # 抬版本并归档 CHANGELOG
 ./scripts/check-version.sh      # VERSION ↔ CHANGELOG 门禁
 ./scripts/check-test-layout.sh  # 确认无包目录实体测试文件
-./scripts/check-docs-links.sh   # 确认文档链接与站点导航完整
+./scripts/check-docs-links.sh   # 确认本仓库内部文档链接可达
 go test ./...
 ```
 
@@ -110,9 +112,13 @@ tests/internal/daemon/testdata/chat_sse.golden
 新增功能需同步更新：
 
 - `README.md` — 用户可见能力概览（工具表、TUI 命令表、CLI 参数须与代码一致）
-- `docs/user-guide/` — 安装、使用、命令
-- `docs/architecture/` — 架构设计
-- `docs/development/` — 构建与发布
+- `../opentmd-docs/user-guide/` — 安装、使用、命令、配置
+- `../opentmd-docs/architecture/` — 架构设计
+- `../opentmd-docs/development/` — 构建与发布
+- `../opentmd-docs/site/` — 文档站点导航与构建（`nav.json`）
+
+`opentmd-docs` 是独立的对外文档仓库（在线站点 www.opentmd.com）；本仓库 `docs/`
+只保留内部资料。
 
 ## 代码规范
 

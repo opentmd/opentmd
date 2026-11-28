@@ -7,7 +7,14 @@ body:
     attributes:
       value: |
         感谢反馈！请先移除日志中的 **API Key、token、私有路径和用户内容**。
-        安全漏洞请使用 Security Advisories 私密报告。
+        安全漏洞请使用 [Security Advisories](https://github.com/opentmd/opentmd/security/advisories/new) 私密报告。
+  - type: checkboxes
+    id: security
+    attributes:
+      label: 安全确认
+      options:
+        - label: 这不是安全漏洞；若涉及安全，我会走私密报告
+          required: true
   - type: textarea
     id: what
     attributes:
@@ -30,6 +37,19 @@ body:
     attributes:
       label: 版本
       description: 输出 `opentmd --version`
+      placeholder: opentmd 0.x.y (commit, date, channel)
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: 安装方式
+      options:
+        - curl 安装脚本
+        - npm (@opentmd/cli)
+        - 本地源码构建
+        - Docker
+        - 其他
     validations:
       required: true
   - type: dropdown
@@ -45,17 +65,30 @@ body:
       label: Provider / 模型
       placeholder: deepseek / deepseek-chat
   - type: textarea
+    id: config
+    attributes:
+      label: 相关配置
+      description: 可粘贴脱敏后的 `config.toml` 片段；不要包含 API Key
+      render: toml
+  - type: textarea
     id: logs
     attributes:
       label: 日志 / 截图
       description: 可选；请脱敏
-      render: text
+      render: shell
+  - type: checkboxes
+    id: bypass
+    attributes:
+      label: 运行模式
+      options:
+        - label: 使用了 `-y` / `--dangerously-skip-permissions` / `/auto-run`
+        - label: 在未信任目录中运行（未执行 `--trust`）
   - type: checkboxes
     id: checks
     attributes:
       label: 确认
       options:
-        - label: 我已搜索现有 issue
+        - label: 我已搜索现有 issue / discussions
           required: true
         - label: 我已移除密钥与个人信息
           required: true

@@ -21,7 +21,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go: ['1.22', '1.24']
+        include:
+          # Minimum supported Go runs without downloading a newer toolchain.
+          - go: '1.22.0'
+            gotoolchain: local
+          # Current toolchain pinned in go.mod.
+          - go: '1.27.4'
+            gotoolchain: auto
+    env:
+      GOTOOLCHAIN: ${{ matrix.gotoolchain }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,6 +43,9 @@ jobs:
           check-latest: true
 
       - name: Go mod tidy
+        # Tidy with the pinned toolchain only; the minimum version must not
+        # rewrite go.mod.
+        if: matrix.gotoolchain == 'auto'
         run: |
           go mod tidy
           git diff --exit-code -- go.mod go.sum
@@ -82,8 +93,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
-          check-latest: true
+          go-version: '1.27.4'
 
       - name: Test with race detector
         run: go test -race -count=1 ./...
@@ -101,8 +111,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
-          check-latest: true
+          go-version: '1.27.4'
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@d583c34f0599d37dbac4a198b9c83201be380893 # v9.3.0
@@ -123,16 +132,14 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
-          check-latest: true
+          go-version: '1.27.4'
 
-      - name: Install and run govulncheck
-        # Non-blocking while stdlib findings depend on the pinned Go toolchain.
-        # Triage and upgrade Go before making this a required gate.
-        continue-on-error: true
-        run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
-          govulncheck ./...
+      - name: Install govulncheck
+        # Track latest so the scanner supports the repo's Go toolchain.
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Run govulncheck
+        run: govulncheck ./...
 
   vscode:
     name: VS Code extension

@@ -1,6 +1,6 @@
 ---
 name: docs-sync
-description: 新增用户可见能力或改行为后，同步 README 与 docs/user-guide、architecture、development。
+description: 新增用户可见能力或改行为后，同步 README 与 opentmd-docs 的 user-guide、architecture、development。
 ---
 
 # 文档同步（docs-sync）
@@ -11,10 +11,11 @@ description: 新增用户可见能力或改行为后，同步 README 与 docs/us
 
 | 变更 | 文档 |
 |------|------|
-| 用户可见命令/能力 | `README.md`、`docs/user-guide/` |
-| 架构/包职责 | `docs/architecture/`、`docs/development/project-structure.md` |
-| 构建/测试/脚本 | `docs/development/` |
-| 配置项/环境变量 | `docs/user-guide/configuration.md` |
+| 用户可见命令/能力 | `README.md`、`../opentmd-docs/user-guide/` |
+| 架构/包职责 | `../opentmd-docs/architecture/`、`../opentmd-docs/development/project-structure.md` |
+| 构建/测试/脚本 | `../opentmd-docs/development/` |
+| 配置项/环境变量 | `../opentmd-docs/user-guide/configuration.md` |
+| 文档站点 | `../opentmd-docs/site/` |
 | AI 协作约定 | `OPENTMD.md`、`CLAUDE.md`、`.github/copilot-instructions.md` |
 
 ## 注意

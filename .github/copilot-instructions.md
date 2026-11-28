@@ -17,11 +17,11 @@ go test ./internal/config -run TestName -v     # one test
 ```
 
 - **MANDATORY test layout**: every `*_test.go` and `testdata/` payload lives under `tests/<package-relative-path>/`; package directories contain only relative symlinks (e.g. `internal/agent/budget_test.go -> ../../tests/internal/agent/budget_test.go`). Never create a regular test file or real `testdata/` inside `internal/` or `cmd/`. New test: write the body in `tests/`, then `ln -s`. Enforce with `./scripts/check-test-layout.sh` (also run by `build.sh --test` and CI). Rule: `.cursor/rules/test-location.mdc`. See `tests/README.md`.
-- **Enterprise versioning**: product version SSOT is repo-root `VERSION`; runtime via `internal/version` (ldflags Version/Commit/Date/Channel). Keep `CHANGELOG.md` updated. Use `./scripts/release.sh bump|tag` and `./scripts/check-version.sh`. Do not hardcode product versions in Go sources. Channels: stable/beta/nightly (`opentmd upgrade --channel`). See `docs/development/versioning.md`.
+- **Enterprise versioning**: product version SSOT is repo-root `VERSION`; runtime via `internal/version` (ldflags Version/Commit/Date/Channel). Keep `CHANGELOG.md` updated. Use `./scripts/release.sh bump|tag` and `./scripts/check-version.sh`. Do not hardcode product versions in Go sources. Channels: stable/beta/nightly (`opentmd upgrade --channel`). See `../opentmd-docs/development/versioning.md`.
 - CI (`.github/workflows/ci.yml`): `go mod tidy`, `go build`, layout + version gates, `go test -count=1` on Go 1.22 and 1.23, plus `golangci-lint` (default config).
 - Unit tests must not hit the network; session tests use temp dirs.
 - VS Code extension: `cd extensions/vscode-opentmd && npm run compile` (or `./scripts/build.sh --vscode`).
-- Docs site: `cd docs/site && npm install && npm run build`.
+- Docs site: `cd ../opentmd-docs/site && npm install && npm run build`.
 
 ## Architecture
 
@@ -36,7 +36,7 @@ Three front-ends share the same agent loop: `tui` (Bubble Tea), headless `-p`/`-
 
 Agent turn flow: `UserPromptSubmit` hook → load session → build system prompt (memory + `OPENTMD.md` project instructions + skills) → stream from provider → on tool call: `PreToolUse` hook → permission check → execute → `PostToolUse` hook (fire-and-forget) → loop.
 
-User data lives in `~/.opentmd/` (config.toml, mcp.json, hooks.json, memory.md, sessions/), created by `config.Ensure()`. Project-level `.opentmd/` (hooks.json, mcp.json, skills/*/SKILL.md, local/) is also read. Detailed per-module docs: `docs/architecture/*.md`.
+User data lives in `~/.opentmd/` (config.toml, mcp.json, hooks.json, memory.md, sessions/), created by `config.Ensure()`. Project-level `.opentmd/` (hooks.json, mcp.json, skills/*/SKILL.md, local/) is also read. Detailed per-module docs: `../opentmd-docs/architecture/*.md`.
 
 ## Agent (`internal/agent`)
 
@@ -47,7 +47,7 @@ User data lives in `~/.opentmd/` (config.toml, mcp.json, hooks.json, memory.md, 
 - Plan mode (`/plan`, `Runtime.SetPlanMode`) is read-only: `planModeBlockedTool` hides/blocks `write_file`, `edit_file`, `search_replace`, `apply_patch`, `parallel_edit_files`, `import_patch`, `schedule_*`, `bash`/`run_shell` and all `mcp__*` tools. `/build` switches back.
 - `internal/tool/extra.go` holds the secondary tool group registered by `registerExtraTools()`: `recall`, `list_sessions`, `memory`, `repo_architecture`, `todo_sources`, `parallel_edit_files`, `import_patch`, `report_finding`, `ask_user`, `schedule_create/list/update/delete` and the `todowrite` alias. `ask_user` needs a host handler (`tool.Options.OnAsk` / `Agent.SetAskHandler`); the TUI supplies one via `internal/tui/ask.go` (`modalAsk`), headless/daemon fall back to `default` or "proceed on your own". `report_finding` output is printed by `/findings`.
 - Tool-call arguments are normalized by `tool.RepairToolArgs` (`internal/tool/jsonrepair.go`, ported from atomcode `repair.rs`) before hooks/permission checks; extend it with a test case in `jsonrepair_test.go` when a new malformed pattern shows up.
-- TUI autonomy (`internal/tui/autonomy.go`, modeled on atomcode `/goal` `/loop` `/review` `/diff`): `autoState` is advanced from the `doneMsg` handler (`afterChat`); goals end on `[GOAL_ACHIEVED]` (30-round cap), self-paced loops on `[LOOP_DONE]` (50), fixed-interval loops re-fire via `loopTickMsg` guarded by `gen`. Cancelling a turn or any error stops the run. New slash commands must be added in three places: `slashCommands` (slash.go), `handleSlash` and the `/help` text (tui.go), plus `docs/user-guide/commands.md`. Commands in the secondary surface (`/mode`, `/toolbox`, `/spec`, `/plugin`, `/import`, `/team`, `/schedule`, `/worktree`, `/webui`, `/browser`, `/proxy`, `/openrouter`, `/upgrade`, `/logout`, `/whoami`, `/theme`, `/language`, `/showinject`, `/raw`, `/read`, `/view`, `/paste`, `/transcript`, `/errors`, `/followup`, `/cancel-all`, `/guide`, `/welcome`, `/onboarding`, `/patch`) live in `internal/tui/commands_extra.go` and are dispatched by `handleExtraSlash` before the main `switch`; async ones return a `tea.Cmd` that emits `noticeMsg`.
+- TUI autonomy (`internal/tui/autonomy.go`, modeled on atomcode `/goal` `/loop` `/review` `/diff`): `autoState` is advanced from the `doneMsg` handler (`afterChat`); goals end on `[GOAL_ACHIEVED]` (30-round cap), self-paced loops on `[LOOP_DONE]` (50), fixed-interval loops re-fire via `loopTickMsg` guarded by `gen`. Cancelling a turn or any error stops the run. New slash commands must be added in three places: `slashCommands` (slash.go), `handleSlash` and the `/help` text (tui.go), plus `../opentmd-docs/user-guide/commands.md`. Commands in the secondary surface (`/mode`, `/toolbox`, `/spec`, `/plugin`, `/import`, `/team`, `/schedule`, `/worktree`, `/webui`, `/browser`, `/proxy`, `/openrouter`, `/upgrade`, `/logout`, `/whoami`, `/theme`, `/language`, `/showinject`, `/raw`, `/read`, `/view`, `/paste`, `/transcript`, `/errors`, `/followup`, `/cancel-all`, `/guide`, `/welcome`, `/onboarding`, `/patch`) live in `internal/tui/commands_extra.go` and are dispatched by `handleExtraSlash` before the main `switch`; async ones return a `tea.Cmd` that emits `noticeMsg`.
 - `/compact [focus]` summarizes older session messages (`agent/compact.go`, `internal/compaction`).
 
 ## Code graph (`internal/graph`)
@@ -72,14 +72,14 @@ User data lives in `~/.opentmd/` (config.toml, mcp.json, hooks.json, memory.md, 
 - **Workspace trust** (`internal/trust`): trusted paths persist in `~/.opentmd/trusted-workspaces.json`; skip with `--trust` or `OPENTMD_SKIP_TRUST=1`.
 - **Hooks** (`internal/hook`): `hooks.json` at `~/.opentmd/`, `<project>/.hooks.json` or `<project>/.opentmd/hooks.json`; events `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `SessionStart`; commands receive `OPENTMD_HOOK_EVENT`/`OPENTMD_TOOL_NAME`/`OPENTMD_HOOK_CONTEXT` and print JSON `{"action":"allow|block|modify"}` (`modify` only for pre-tool).
 - **Memory** (`internal/memory`): `/remember [project] <text>`, `/forget`, `/memory`; stored as `- ` bullets in `~/.opentmd/memory.md` and `<project>/.opentmd/memory.md`, injected each turn (truncated at 4000 chars).
-- When changing permission rules, hook events or plan-mode blocking, update `docs/architecture/permission.md` / `hooks.md` and the plan-mode list together.
+- When changing permission rules, hook events or plan-mode blocking, update `../opentmd-docs/architecture/permission.md` / `hooks.md` and the plan-mode list together.
 
 ## Conventions
 
 - Tool handlers have the signature `func(ctx context.Context, args json.RawMessage) (string, error)` and are registered via `Registry.Register(llm.ToolDefinition{...}, handler)` in `internal/tool` (MCP tools are registered dynamically in `runtime.go`).
 - Package names lowercase, no underscores; never ignore `err`; JSON tags are `snake_case`.
 - The CLI command name is always `opentmd` (no `tmd` short name).
-- New user-visible features must update the matching docs: `README.md`, `docs/user-guide/`, `docs/architecture/`, `docs/development/`.
+- New user-visible features must update the matching docs: `README.md`, `../opentmd-docs/user-guide/`, `../opentmd-docs/architecture/`, `../opentmd-docs/development/`.
 - Version is injected via `-X main.Version=...`; don't hardcode it.
 
 ## Agent 配置资产

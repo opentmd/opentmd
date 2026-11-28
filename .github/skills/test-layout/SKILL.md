@@ -39,4 +39,4 @@ description: 新增、迁移或修复 Go 测试时使用。强制所有测试实
 - 不要删除包目录里的符号链接；`go test ./...` 依赖它们。
 - 完成后 `find . -name '*_test.go' -type f -not -path './tests/*'` 必须为空。
 
-参见 `tests/README.md`、`docs/development/testing.md`。
+参见 `tests/README.md`、`../opentmd-docs/development/testing.md`。

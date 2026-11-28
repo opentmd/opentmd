@@ -16,7 +16,7 @@ OpenTMD 是一个会在本机读写文件、执行命令并连接模型 Provider
 
 请通过 GitHub 私密安全公告报告：
 
-- <https://github.com/opentmd/opentmd-cli/security/advisories/new>
+- <https://github.com/opentmd/opentmd/security/advisories/new>
 
 报告中请尽量包含：
 
@@ -49,10 +49,10 @@ OpenTMD 是一个会在本机读写文件、执行命令并连接模型 Provider
 
 OpenTMD 的边界与已知限制见：
 
-- [权限模型](docs/architecture/permission.md)
-- [工作区信任](docs/architecture/trust.md)
-- [Daemon 与审批](docs/architecture/daemon.md)
-- [MCP](docs/architecture/mcp.md)
+- [权限模型](https://www.opentmd.com/zh/permission.html)
+- [工作区信任](https://www.opentmd.com/zh/trust.html)
+- [Daemon 与审批](https://www.opentmd.com/zh/daemon.html)
+- [MCP](https://www.opentmd.com/zh/mcp.html)
 
 请注意：OpenTMD 不是 OS 级沙箱。请勿在不可信仓库中放宽审批或使用
 `--dangerously-skip-permissions`。

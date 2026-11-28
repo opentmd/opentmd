@@ -1,3 +1,4 @@
+// Package config loads, defaults, and validates OpenTMD configuration.
 package config
 
 import (

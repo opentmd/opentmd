@@ -9,4 +9,4 @@ applyTo: "**/*"
 - 运行时使用 `internal/version`；禁止硬编码产品版本字符串。
 - 变更写入 `CHANGELOG.md`；发版用 `./scripts/release.sh bump|tag`。
 - 升级通道：`stable` / `beta` / `nightly`。
-- 详见 `docs/development/versioning.md`。
+- 详见 `../opentmd-docs/development/versioning.md`。

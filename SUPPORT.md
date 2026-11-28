@@ -3,8 +3,8 @@
 ## 文档
 
 - 在线文档：<https://www.opentmd.com/zh/index.html>
-- 本地文档：`docs/`（安装、使用、命令、配置、架构、开发）
-- 快速开始：`docs/user-guide/usage.md`
+- 文档源码：<https://github.com/opentmd/opentmd-docs>（同级仓库 `../opentmd-docs`）
+- 快速开始：<https://www.opentmd.com/zh/usage.html>
 
 ## 提问与反馈
 

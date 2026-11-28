@@ -6,4 +6,4 @@
 - golden 更新：`UPDATE_GOLDEN=1 go test ./internal/<pkg>`，随后 review `tests/.../testdata/*.golden`。
 - 版本由 `-X main.Version=...` 注入，不要写死。
 - `docs/atomcode/` 是只读参考，不要在里面写 OpenTMD 实现说明。
-- 新增用户可见能力要同步 `README.md`、`docs/user-guide/`、`docs/architecture/`、`docs/development/`。
+- 新增用户可见能力要同步 `README.md`、`../opentmd-docs/user-guide/`、`../opentmd-docs/architecture/`、`../opentmd-docs/development/`。

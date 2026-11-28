@@ -14,7 +14,7 @@ import (
 
 const (
 	// DefaultRepo is the GitHub repository that publishes releases.
-	DefaultRepo = "opentmd/opentmd-cli"
+	DefaultRepo = "opentmd/opentmd"
 
 	// defaultTimeout bounds the manifest fetch. Downloads use a longer budget
 	// scaled by size (see downloadTimeout).

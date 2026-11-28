@@ -34,6 +34,8 @@ cd "$OPENTMD_ROOT"
 
 OUTPUT="${OUTPUT:-bin/opentmd}"
 DIST="${DIST:-dist}"
+# Public docs live in the sibling opentmd-docs repo.
+OPENTMD_DOCS_ROOT="${OPENTMD_DOCS_ROOT:-${OPENTMD_ROOT}/../opentmd-docs}"
 # Prefer repo VERSION file as enterprise SSOT; allow env override; fall back to dev.
 if [ -z "${VERSION:-}" ]; then
   if [ -f "${OPENTMD_ROOT}/VERSION" ]; then
@@ -84,7 +86,7 @@ Options:
       --vet        构建前运行 go vet ./...
       --tidy       构建前运行 go mod tidy（会修改 go.mod/go.sum，默认不做）
   -e, --vscode     编译 extensions/vscode-opentmd
-      --docs       构建 docs/site 静态站点
+      --docs       构建 ../opentmd-docs 静态站点（需同级检出文档仓库）
   -r, --release    交叉编译发布包 → dist/（tar.gz + sha256，与 CI 资产同名）
   -a, --all        --vet + --test + CLI + --vscode + --docs
       --clean      删除 bin/ 与 dist/ 后退出
@@ -98,6 +100,7 @@ Environment:
   VERSION=dev          版本号（--release 且未设置时取 git describe）
   USE_CN_MIRROR=1      使用国内 Go/npm 镜像 (default: 1)
   NO_STRIP=1           等价于 --no-strip
+  OPENTMD_DOCS_ROOT    文档仓库路径 (default: ../opentmd-docs)
   GOPROXY=...          自定义 Go 代理
   OPENTMD_VERBOSE=1    等价于 --verbose
 
@@ -230,12 +233,16 @@ build_vscode() {
 }
 
 build_docs() {
-  local site="${OPENTMD_ROOT}/docs/site"
-  [ -f "${site}/package.json" ] || die "文档站不存在: ${site}"
+  local docs_root="$OPENTMD_DOCS_ROOT"
+  local site="${docs_root}/site"
+  [ -f "${site}/package.json" ] || die "文档站不存在: ${site}（需同级检出 opentmd-docs，或设置 OPENTMD_DOCS_ROOT）"
   have npm || die "未找到 npm，--docs 需要 Node.js/npm"
 
   step "构建文档站"
   note "目录: ${site}"
+  if [ -x "${docs_root}/scripts/fetch-install.sh" ]; then
+    OPENTMD_CLI_ROOT="$OPENTMD_ROOT" "${docs_root}/scripts/fetch-install.sh"
+  fi
   (
     cd "$site"
     if [ -f package-lock.json ]; then
@@ -340,7 +347,7 @@ do_clean() {
     rm -rf "$ext_out"
     note "已删除 ${ext_out}"
   fi
-  local site_dist="${OPENTMD_ROOT}/docs/site/dist"
+  local site_dist="${OPENTMD_DOCS_ROOT}/site/dist"
   if [ -d "$site_dist" ]; then
     rm -rf "$site_dist"
     note "已删除 ${site_dist}"

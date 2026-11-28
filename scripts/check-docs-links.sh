@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Fail if a relative markdown link in README / OPENTMD.md / docs/ points at a
-# missing file, or if a doc exists on disk but is not registered in
-# docs/site/nav.json (so the published site silently hides it).
+# Fail if a relative markdown link in this repo's own docs points at a missing
+# file. The public docs (user-guide / architecture / development / site) live
+# in the separate opentmd-docs repo and are checked there.
 #
 # Anchors (#section) are not validated: GitHub and the docs site slugify
 # headings differently, so checking them here would produce false positives.
@@ -9,6 +9,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+
+TOP_LEVEL=(README.md OPENTMD.md CONTRIBUTING.md SUPPORT.md SECURITY.md CHANGELOG.md)
 
 missing=()
 
@@ -34,8 +36,8 @@ while IFS= read -r file; do
       | sed -e 's/^](//' -e 's/)$//' || true
   )
 done < <(
-  printf '%s\n' README.md OPENTMD.md
-  find docs -name '*.md' -not -path 'docs/site/dist/*' -not -path '*/node_modules/*' | sort
+  printf '%s\n' "${TOP_LEVEL[@]}"
+  find docs -name '*.md' | sort
 )
 
 if ((${#missing[@]} > 0)); then
@@ -55,8 +57,8 @@ while IFS= read -r file; do
     fi
   done < <(grep -oE '\]\[[^]]+\]' "$file" 2>/dev/null | sed -e 's/^]\[//' -e 's/]$//' || true)
 done < <(
-  printf '%s\n' README.md OPENTMD.md
-  find docs -name '*.md' -not -path 'docs/site/dist/*' -not -path 'docs/atomcode/*' -not -path '*/node_modules/*' | sort
+  printf '%s\n' "${TOP_LEVEL[@]}"
+  find docs -name '*.md' -not -path 'docs/atomcode/*' | sort
 )
 
 if ((${#undef[@]} > 0)); then
@@ -65,21 +67,4 @@ if ((${#undef[@]} > 0)); then
   exit 1
 fi
 
-# 2) every user-facing architecture/development/user-guide doc should be in the site nav
-if [[ -f docs/site/nav.json ]]; then
-  unregistered=()
-  while IFS= read -r doc; do
-    rel="${doc#docs/}"
-    if ! grep -qF "\"src\": \"$rel\"" docs/site/nav.json; then
-      unregistered+=("$rel")
-    fi
-  done < <(find docs/user-guide docs/architecture docs/development -name '*.md' | sort)
-
-  if ((${#unregistered[@]} > 0)); then
-    echo "error: docs missing from docs/site/nav.json (site would hide them):" >&2
-    printf '  %s\n' "${unregistered[@]}" >&2
-    exit 1
-  fi
-fi
-
-echo "OK: documentation links resolve and site nav is complete"
+echo "OK: internal documentation links resolve (public docs: opentmd-docs repo)"

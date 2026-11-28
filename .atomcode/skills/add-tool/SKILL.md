@@ -21,7 +21,7 @@ description: 为 OpenTMD 新增或扩展 agent 工具（internal/tool 注册、s
 5. 若写文件/执行命令：确认走 permission + hooks 中间件；危险命令要能被 deny 规则拦住。
 6. 测试实体写在 `tests/internal/tool/`，包目录只放符号链接；跑
    `./scripts/check-test-layout.sh && go test ./internal/tool`。
-7. 同步文档：`docs/user-guide/commands.md`（若用户可见）、`docs/architecture/`、
+7. 同步文档：`../opentmd-docs/user-guide/commands.md`（若用户可见）、`../opentmd-docs/architecture/`、
    必要时 `README.md`。
 
 ## 验收

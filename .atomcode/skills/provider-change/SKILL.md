@@ -20,4 +20,4 @@ description: 修改 LLM Provider / DeepSeek 客户端 / 探测与错误码时使
 3. 流式防御：首包/空闲超时、SSE 行上限、工具槽上限；不要削弱。
 4. 会话亲和头 `x-opentmd-session-id` 与 schema 严格化保持稳定，利于前缀缓存。
 5. 测试实体在 `tests/internal/{provider,deepseek,llm}/`。
-6. 文档：`docs/architecture/`、`docs/user-guide/configuration.md`。
+6. 文档：`../opentmd-docs/architecture/`、`../opentmd-docs/user-guide/configuration.md`。

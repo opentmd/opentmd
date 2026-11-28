@@ -66,7 +66,7 @@ func Resolve(baseDir string, getenv Env) Settings {
 	return s
 }
 
-// Enable/Disable write or remove the opt-in marker.
+// Enable writes the opt-in marker; Disable removes it.
 func Enable(baseDir string) error {
 	dir := filepath.Join(baseDir, "telemetry")
 	if err := os.MkdirAll(dir, 0o700); err != nil {

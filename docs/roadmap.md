@@ -1,6 +1,11 @@
-# AI 自动开发任务清单（对齐 AtomCode）
+# OpenTMD-Cli 内部路线图与任务清单
 
-> 依据 [docs/atomcode](../atomcode/README.md) 与 AtomCode 源码做的差距分析。每个任务要求：代码 + 测试 + 文档同步（README / user-guide / architecture / `.github/copilot-instructions.md`），`go build ./... && go test ./...` 通过后才算完成。
+> `docs/` 下唯一的任务与进度清单。原 `tasks/ai-dev-backlog.md` 已并入本文件；
+> `tasks/Task01.md`、`tasks/Task02.md` 已移除（前者是立项提示，后者由对外安装指南覆盖）。
+>
+> 依据 [AtomCode 源码解读](atomcode/README.md) 与 AtomCode 源码做的差距分析。每个任务要求：
+> 代码 + 测试 + 文档同步（README / `../opentmd-docs` / `.github/copilot-instructions.md`），
+> `go build ./... && go test ./...` 通过后才算完成。
 
 状态：✅ 已完成 · 🚧 进行中 · ⬜ 待办
 
@@ -38,10 +43,10 @@
 | ✅ 可选遥测 | 默认关闭、DO_NOT_TRACK 优先、序列化前脱敏、NDJSON 队列、2xx/400/401/429/5xx 上传语义、CLI status/dump/clear/upload | `internal/telemetry`、`cmd/opentmd/telemetry.go` |
 | ✅ Golden 契约测试 | daemon SSE（正常/Provider 错误）与 session events/index 线格式 golden；daemon 禁止导入 provider 内部 | `tests/internal/daemon/testdata`、`tests/internal/session/testdata`、`tests/internal/daemon/contract_test.go` |
 | ✅ 零依赖 i18n | `MsgID` + zh/en 穷尽译表；`OPENTMD_LANG`/`LC_ALL`/`LANG` 决议；接入 `config test` 与 telemetry CLI | `internal/i18n` |
-| ✅ IDE 扩展对齐 | VS Code 使用 `approval_id`/`call_id` 审批、`done.stop_reason`、LSP `unavailable`；契约文档与 golden 对齐 | `extensions/vscode-opentmd`、`docs/architecture/ide-extensions.md` |
+| ✅ IDE 扩展对齐 | VS Code 使用 `approval_id`/`call_id` 审批、`done.stop_reason`、LSP `unavailable`；契约文档与 golden 对齐 | `extensions/vscode-opentmd`、`opentmd-docs/architecture/ide-extensions.md` |
 | ✅ 测试实体集中到 `tests/` | 81 个 `_test.go` 与 testdata 全部迁移为 `tests/` 实体 + 包内相对符号链接；CI/build 增加 layout 门禁 | `tests/`、`scripts/check-test-layout.sh` |
-| ✅ 文档与代码一致性回归门禁 | 新增 `check-docs-links.sh`：相对链接可达 + `docs/site/nav.json` 无漏登记；修正 README 工具表（补 `ast_grep` `pwsh` `list_skills` `open_file`）、tools.md 工具表与权限分级速查、usage/commands 斜杠命令补全（`/select` `/tools` `/todo` `/stop` `/quality` `/hooks` `/output` `/findings` `/recall` `/architecture` 等）、`/team` 并行实现写入 agent.md（原文档误记「未实现」）、i18n/telemetry 进入站点导航、daemon `/chat/permission` 端点与安装脚本 `OPENTMD_RELEASE_BASE/WEB` | `scripts/check-docs-links.sh`、`docs/user-guide/`、`docs/architecture/`、`docs/site/nav.json` |
-| ✅ 企业级文档站点 | 产品落地页、文档首页 hero、侧边栏/TOC/面包屑/上下页、编辑本页、搜索（权重+高亮+键盘）、主题切换、移动端抽屉、代码复制、社媒卡/OG/JSON-LD、sitemap/robots/404/security.txt、golden 式产物校验、CI docs/vscode job；`CNAME` 单域名修正 | `docs/site/`、`.github/workflows/`、`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`SUPPORT.md` |
+| ✅ 文档与代码一致性回归门禁 | 新增 `check-docs-links.sh`：相对链接可达 + `opentmd-docs/site/nav.json` 无漏登记；修正 README 工具表（补 `ast_grep` `pwsh` `list_skills` `open_file`）、tools.md 工具表与权限分级速查、usage/commands 斜杠命令补全（`/select` `/tools` `/todo` `/stop` `/quality` `/hooks` `/output` `/findings` `/recall` `/architecture` 等）、`/team` 并行实现写入 agent.md（原文档误记「未实现」）、i18n/telemetry 进入站点导航、daemon `/chat/permission` 端点与安装脚本 `OPENTMD_RELEASE_BASE/WEB` | `scripts/check-docs-links.sh`、`opentmd-docs/user-guide/`、`opentmd-docs/architecture/`、`opentmd-docs/site/nav.json` |
+| ✅ 企业级文档站点 | 产品落地页、文档首页 hero、侧边栏/TOC/面包屑/上下页、编辑本页、搜索（权重+高亮+键盘）、主题切换、移动端抽屉、代码复制、社媒卡/OG/JSON-LD、sitemap/robots/404/security.txt、golden 式产物校验、CI docs/vscode job；`CNAME` 单域名修正 | `opentmd-docs/site/`、`.github/workflows/`、`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`SUPPORT.md` |
 
 ## P1 — 近期（小而确定）
 
@@ -85,7 +90,7 @@
 | ✅ 事件日志式会话存储 | `<id>.events` 追加日志 + `<id>.index` 原子提交；压缩/回退写 `replace` 事件；旧 JSON 惰性迁移；撕裂尾行修复 |
 | ✅ WebUI / `/app` 浏览器工作台 | `/webui` 在 TUI 内启动 daemon 并内嵌单页工作台（SSE 聊天、`approval_id` 审批弹窗、`stop_reason`、LSP 行）；`/browser` 打开 | `internal/webui`、`internal/daemon` |
 | ✅ 遥测（可选、默认关） | `internal/telemetry`：默认关、`DO_NOT_TRACK` 优先、序列化前脱敏、NDJSON 队列与上传语义；`opentmd telemetry status/enable/disable/dump/clear/upload` |
-| ⬜ DAP 调试接线 | `internal/dap` 已实现帧编解码与请求/事件关联，但**未注册 `debug` 工具、无导入方、无测试**；接线需同时归类权限（需审批、plan 下禁用）并补 `docs/architecture/dap.md` 之外的 user-guide 说明 |
+| ⬜ DAP 调试接线 | `internal/dap` 已实现帧编解码与请求/事件关联，但**未注册 `debug` 工具、无导入方、无测试**；接线需同时归类权限（需审批、plan 下禁用）并补 `opentmd-docs/architecture/dap.md` 之外的 user-guide 说明 |
 | ⬜ `/quality waive` | 目前只有 `internal/quality` 的检查与证据展示，规则豁免（`waive`）未做 |
 | ⬜ `/team` 之外的子 Agent 组合 | 子 Agent 单层、只读；「team 定义 + 角色分工」未做 |
 

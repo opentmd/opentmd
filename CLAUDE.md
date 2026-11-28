@@ -9,8 +9,9 @@
   `github.com/opentmd/opentmd-cli`。
 - CLI 入口 `cmd/opentmd`；编排在 `internal/agent`；工具在 `internal/tool`。
 - TUI、headless `-p`、daemon 三个前端共享同一个 agent loop。
-- 文档以中文为主。新增用户可见能力必须同步 `README.md`、`docs/user-guide/`、
-  `docs/architecture/`、`docs/development/`。
+- 文档以中文为主。对外文档在独立仓库 `opentmd-docs`（同级 `../opentmd-docs`）：
+  `user-guide/`、`architecture/`、`development/`、`site/`；新增用户可见能力必须同步
+  `README.md` 与该仓库对应文档。
 
 ## 测试布局（硬性）
 

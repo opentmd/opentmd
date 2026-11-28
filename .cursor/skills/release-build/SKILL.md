@@ -31,4 +31,4 @@ description: 本地构建、交叉发布、企业级版本 bump/tag、通道与�
 - 不要硬编码版本号进源码。
 - Tag 必须等于 `VERSION`；CI release 会校验。
 - 通道：stable / beta / nightly。
-- 改脚本时同步 `docs/development/versioning.md`、`release.md`、`scripts.md`。
+- 改脚本时同步 `../opentmd-docs/development/versioning.md`、`release.md`、`scripts.md`。

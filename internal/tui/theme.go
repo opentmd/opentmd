@@ -5,7 +5,8 @@ import (
 	"github.com/opentmd/opentmd-cli/internal/version"
 )
 
-// Palette uses 16-color SGR strategy for terminal theme adaptability.
+// Theme is the TUI palette, using a 16-color SGR strategy for terminal
+// theme adaptability.
 type Theme struct {
 	Name        string
 	Primary     lipgloss.Color // brand — magenta

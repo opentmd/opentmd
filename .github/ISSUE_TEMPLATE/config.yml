@@ -1,4 +1,4 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
   - name: 使用问题 / 想法 / 展示
     url: https://github.com/opentmd/opentmd/discussions
@@ -6,6 +6,9 @@ contact_links:
   - name: 安全漏洞（私密报告）
     url: https://github.com/opentmd/opentmd/security/advisories/new
     about: 请勿公开披露漏洞细节
-  - name: 文档
+  - name: 文档问题 / 文档贡献
+    url: https://github.com/opentmd/opentmd-docs/issues/new/choose
+    about: 安装、使用、命令、配置与架构文档在 opentmd-docs 仓库维护
+  - name: 在线文档
     url: https://www.opentmd.com/zh/index.html
-    about: 安装、使用、命令、配置与架构文档
+    about: 直接阅读安装、使用、命令、配置与架构文档
