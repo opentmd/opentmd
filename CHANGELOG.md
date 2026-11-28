@@ -8,10 +8,19 @@
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-11-28
+
 ### Added
 
-- 企业级版本管理：`VERSION`、`internal/version`、发布通道（stable/beta/nightly）、
-  `scripts/release.sh` / `scripts/check-version.sh`
+- 开源仓库基线：CI（gofmt / race / golangci-lint v2 / govulncheck）、Dependabot、
+  issue/PR 模板；Release 流水线在交叉编译前增加 test / race / lint / vscode 门禁
+- `.golangci.yml` 与发布产物 provenance / `SHA256SUMS` 对齐
+
+### Changed
+
+- GitHub 仓库链接与默认升级源统一为 `opentmd/opentmd`（修复 README CI 徽章与安装脚本）
+- 许可证统一为 **MIT**（版权：OpenTMD Contributors）
+- 清理 golangci-lint 历史告警（errcheck / gosimple / ineffassign）并 gofmt 全量包
 
 ## [0.1.0] - 2026-11-28
 

@@ -3,16 +3,163 @@ name: Release
 on:
   push:
     tags:
-      - 'v*'
+      # Match v0.1.0 etc.; excludes vscode-v* tags.
+      - 'v[0-9]*'
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  goreleaser:
-    name: Build & Publish
+  # Gate: same core checks as ci.yml. Build/publish only run after this passes.
+  test:
+    name: Test (Go ${{ matrix.go }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - go: '1.22.0'
+            gotoolchain: local
+          - go: '1.27.4'
+            gotoolchain: auto
+    env:
+      GOTOOLCHAIN: ${{ matrix.gotoolchain }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go ${{ matrix.go }}
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          check-latest: true
+
+      - name: Go mod tidy
+        if: matrix.gotoolchain == 'auto'
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+
+      - name: Verify modules
+        run: go mod verify
+
+      - name: Check formatting
+        run: |
+          out="$(gofmt -l cmd internal)"
+          if [ -n "$out" ]; then
+            echo "::error::gofmt required for:"
+            echo "$out"
+            exit 1
+          fi
+
+      - name: Build
+        run: go build -v ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Check test layout
+        run: ./scripts/check-test-layout.sh
+
+      - name: Check version gate
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF_TYPE: tag
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          FILE_VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [ "$TAG_VERSION" != "$FILE_VERSION" ]; then
+            echo "::error::tag v${TAG_VERSION} != VERSION file ${FILE_VERSION}"
+            exit 1
+          fi
+          ./scripts/check-version.sh
+
+      - name: Check docs links
+        run: ./scripts/check-docs-links.sh
+
+      - name: Test
+        run: go test -v -count=1 ./...
+
+  race:
+    name: Race
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+
+      - name: Test with race detector
+        run: go test -race -count=1 ./...
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@d583c34f0599d37dbac4a198b9c83201be380893 # v9.3.0
+        with:
+          version: v2.15.0
+          args: --timeout=5m
+
+  vscode:
+    name: VS Code extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: extensions/vscode-opentmd/package-lock.json
+
+      - name: Compile
+        working-directory: extensions/vscode-opentmd
+        run: |
+          npm ci 2>/dev/null || npm install
+          npm run compile
+
+  goreleaser:
+    name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
+    needs: [test, race, lint, vscode]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
       matrix:
         include:
           - goos: linux
@@ -27,28 +174,15 @@ jobs:
             goarch: amd64
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.22'
-          check-latest: true
-
-      - name: Verify VERSION matches tag
-        env:
-          GITHUB_REF_NAME: ${{ github.ref_name }}
-          GITHUB_REF_TYPE: tag
-        run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          FILE_VERSION="$(tr -d '[:space:]' < VERSION)"
-          if [ "$TAG_VERSION" != "$FILE_VERSION" ]; then
-            echo "::error::tag v${TAG_VERSION} != VERSION file ${FILE_VERSION}"
-            exit 1
-          fi
-          ./scripts/check-version.sh
+          go-version: '1.27.4'
 
       - name: Build binary
         env:
@@ -86,8 +220,13 @@ jobs:
             sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256"
           fi
 
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.goos }}-${{ matrix.goarch }}
           path: dist/*
@@ -96,16 +235,29 @@ jobs:
     name: Create Release
     needs: goreleaser
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
+
+      - name: Generate SHA256SUMS
+        run: |
+          cd artifacts
+          find . -type f \( -name '*.tar.gz' -o -name '*.exe' \) -print0 \
+            | sort -z \
+            | xargs -0 sha256sum \
+            | sed 's#  \./#  #' > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Generate release notes
         id: changelog
@@ -122,10 +274,11 @@ jobs:
           echo "tag=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@28ab305d0ffa26d60ec4bd614126329e26c7a0ec # v3.0.4
         with:
           tag_name: ${{ steps.changelog.outputs.tag }}
           name: OpenTMD ${{ steps.changelog.outputs.tag }}
+          fail_on_unmatched_files: true
           body: |
             ## OpenTMD ${{ steps.changelog.outputs.tag }}
 
@@ -138,6 +291,13 @@ jobs:
             | macOS | amd64 | [opentmd_darwin_amd64.tar.gz](https://github.com/${{ github.repository }}/releases/download/${{ steps.changelog.outputs.tag }}/opentmd_darwin_amd64.tar.gz) |
             | macOS | arm64 | [opentmd_darwin_arm64.tar.gz](https://github.com/${{ github.repository }}/releases/download/${{ steps.changelog.outputs.tag }}/opentmd_darwin_arm64.tar.gz) |
             | Windows | amd64 | [opentmd_windows_amd64.exe](https://github.com/${{ github.repository }}/releases/download/${{ steps.changelog.outputs.tag }}/opentmd_windows_amd64.exe) |
+
+            ### 校验与来源
+
+            - 每个资产旁的 `.sha256` 为单独校验和
+            - [`SHA256SUMS`](https://github.com/${{ github.repository }}/releases/download/${{ steps.changelog.outputs.tag }}/SHA256SUMS) 为汇总校验和
+            - 构建产物附带 GitHub Artifact Attestations（SLSA provenance），可用
+              `gh attestation verify <file> --repo ${{ github.repository }}` 验证
 
             ### 安装
 
@@ -158,10 +318,16 @@ jobs:
     name: Publish npm
     needs: create-release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: Configure NPM
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Resolve NPM token
         env:
@@ -185,7 +351,7 @@ jobs:
           fi
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '20'
           registry-url: https://registry.npmjs.org
@@ -193,6 +359,7 @@ jobs:
       - name: Publish @opentmd/cli packages
         env:
           OPENTMD_REPO: ${{ github.repository }}
+          NPM_CONFIG_PROVENANCE: true
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           echo "Publishing npm packages for version ${VERSION}"
