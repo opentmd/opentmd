@@ -8,7 +8,7 @@
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-11-28
+## [0.2.0] - 2026-11-29
 
 ### Added
 
@@ -39,6 +39,7 @@
 - golangci-lint 升级到 v2.15.0，新增 `.golangci.yml` 基线配置并清零历史告警。
 - 修复 npm 发布 provenance 校验：核心包与各平台包统一写入 `homepage` /
   `repository`，仓库 URL 规范为 `https://github.com/opentmd/opentmd`。
+
 ## [0.1.7] - 2026-11-28
 
 ### Added
