@@ -689,7 +689,6 @@ type hangupTransport struct {
 	pr       *io.PipeReader
 	pw       *io.PipeWriter
 	once     sync.Once
-	hungUp   chan struct{}
 	isClosed func() bool
 }
 
