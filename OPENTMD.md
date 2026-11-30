@@ -16,7 +16,8 @@
 ## 目录结构
 
 ```
-cmd/opentmd/           — CLI 入口（Cobra 命令树）
+cmd/opentmd/           — 薄入口（仅调用 internal/cli）
+internal/cli/          — Cobra 命令树（root/login/config/daemon/mcp/telemetry/upgrade）
 internal/              — 内部包（包目录内 *_test.go / testdata 仅为指向 tests/ 的符号链接）
 tests/                 — 全部测试实体（*_test.go、testdata、*.golden；镜像 internal/ 路径）
 packages/npm/          — npm 分发（@opentmd/cli）

@@ -1,0 +1,1 @@
+../../tests/internal/agent/commands_test.go

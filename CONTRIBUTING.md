@@ -20,7 +20,7 @@ git clone https://github.com/opentmd/opentmd-docs.git ../opentmd-docs
 
 ## 目录与边界
 
-- `cmd/opentmd`：CLI / TUI 入口；`internal/*`：库；`extensions/`：VS Code 扩展；
+- `cmd/opentmd`：薄 main 入口；`internal/cli`：Cobra 命令树；`internal/*`：库；`extensions/`：VS Code 扩展；
   `docs/`：内部资料；对外文档在独立仓库 `../opentmd-docs`
 - **测试实体必须放在 `tests/`**，包目录只保留相对符号链接：
 

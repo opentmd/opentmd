@@ -53,6 +53,9 @@ func Run(ctx context.Context, workDir string, cmds []string) []Result {
 		default:
 			r.OK = res.ExitCode == 0
 			r.Output = strings.TrimSpace(res.Stdout + "\n" + res.Stderr)
+			if res.TimedOut {
+				r.Output = strings.TrimSpace(r.Output + "\n" + fmt.Sprintf("（命令超时 %s，已终止）", res.Timeout))
+			}
 		}
 		if len(r.Output) > tailBytes {
 			r.Output = "…" + r.Output[len(r.Output)-tailBytes:]

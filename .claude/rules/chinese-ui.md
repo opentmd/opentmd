@@ -1,6 +1,6 @@
 ---
 description: "TUI / CLI 用户可见文案默认中文"
-paths: ["internal/tui/**", "cmd/opentmd/**"]
+paths: ["internal/tui/**", "cmd/opentmd/**", "internal/cli/**"]
 ---
 
 # 用户可见文案

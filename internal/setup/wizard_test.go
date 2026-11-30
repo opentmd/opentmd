@@ -1,0 +1,1 @@
+../../tests/internal/setup/wizard_test.go

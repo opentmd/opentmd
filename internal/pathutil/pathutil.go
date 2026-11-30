@@ -37,7 +37,7 @@ func Resolve(workDir, p string) (string, error) {
 	}
 
 	rel, err := filepath.Rel(workDir, abs)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("path %q is outside workspace %q", p, workDir)
 	}
 	return abs, nil

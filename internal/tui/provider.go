@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/opentmd/opentmd-cli/internal/config"
@@ -200,9 +201,7 @@ func (m *Model) handleTextInputKey(msg tea.KeyMsg) bool {
 		m.commitProviderTextInput()
 		return true
 	case tea.KeyBackspace, tea.KeyCtrlH:
-		if len(m.modalTextBuf) > 0 {
-			m.modalTextBuf = m.modalTextBuf[:len(m.modalTextBuf)-1]
-		}
+		m.modalTextBuf = dropLastRune(m.modalTextBuf)
 		return true
 	case tea.KeySpace:
 		m.modalTextBuf += " "
@@ -221,7 +220,7 @@ func (m *Model) renderTextInputModal() string {
 	}
 	display := m.modalTextBuf
 	if m.modalTextMask {
-		display = strings.Repeat("•", len(m.modalTextBuf))
+		display = strings.Repeat("•", utf8.RuneCountInString(m.modalTextBuf))
 	}
 	body := m.modalTextHint + "\n\n" + display + "▌"
 	hint := m.styles.inputBar.Render("Enter 确认 · Esc 取消")

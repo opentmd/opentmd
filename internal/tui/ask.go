@@ -74,9 +74,7 @@ func (m *Model) handleAskKey(msg tea.KeyMsg) bool {
 			m.answerAsk(strings.TrimSpace(m.modalTextBuf))
 			return true
 		case tea.KeyBackspace, tea.KeyCtrlH:
-			if len(m.modalTextBuf) > 0 {
-				m.modalTextBuf = m.modalTextBuf[:len(m.modalTextBuf)-1]
-			}
+			m.modalTextBuf = dropLastRune(m.modalTextBuf)
 			return true
 		case tea.KeySpace:
 			m.modalTextBuf += " "

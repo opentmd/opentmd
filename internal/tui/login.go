@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/opentmd/opentmd-cli/internal/config"
@@ -108,9 +109,7 @@ func (m *Model) handleLoginTextInputKey(msg tea.KeyMsg) bool {
 		}
 		return true
 	case tea.KeyBackspace, tea.KeyCtrlH:
-		if len(m.modalTextBuf) > 0 {
-			m.modalTextBuf = m.modalTextBuf[:len(m.modalTextBuf)-1]
-		}
+		m.modalTextBuf = dropLastRune(m.modalTextBuf)
 		return true
 	case tea.KeySpace:
 		m.modalTextBuf += " "
@@ -125,7 +124,7 @@ func (m *Model) handleLoginTextInputKey(msg tea.KeyMsg) bool {
 func (m *Model) renderLoginModal() string {
 	switch m.modalKind {
 	case modalLoginAPIKey:
-		display := strings.Repeat("•", len(m.modalTextBuf))
+		display := strings.Repeat("•", utf8.RuneCountInString(m.modalTextBuf))
 		body := m.modalTextHint + "\n\n" + display + "▌"
 		hint := m.styles.inputBar.Render("Enter 下一步 · Esc 取消")
 		return m.renderModalBox("登录 — API Key", body+"\n"+hint)

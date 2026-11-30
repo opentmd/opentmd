@@ -71,6 +71,13 @@ func jsPatterns() []struct {
 	}
 }
 
+// controlKeywords are statement keywords that the loose method/function
+// patterns would otherwise report as symbols (e.g. "if (x) {").
+var controlKeywords = map[string]bool{
+	"if": true, "for": true, "while": true, "switch": true, "catch": true,
+	"return": true, "else": true, "do": true, "with": true, "function": true,
+}
+
 func listSymbolsRegex(path string, source []byte, lang string) ([]Symbol, error) {
 	pats, ok := regexPatterns[lang]
 	if !ok {
@@ -89,7 +96,7 @@ func listSymbolsRegex(path string, source []byte, lang string) ([]Symbol, error)
 		}
 		for _, p := range pats {
 			m := p.re.FindStringSubmatch(line)
-			if len(m) < 2 {
+			if len(m) < 2 || controlKeywords[m[1]] {
 				continue
 			}
 			if current != nil {

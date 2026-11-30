@@ -1,6 +1,6 @@
 ---
 description: TUI / CLI 用户可见文案默认中文
-applyTo: "internal/tui/**/*.go,cmd/opentmd/**/*.go"
+applyTo: "internal/tui/**/*.go,cmd/opentmd/**/*.go,internal/cli/**/*.go"
 ---
 
 # 用户可见文案

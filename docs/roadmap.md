@@ -40,7 +40,7 @@
 | ✅ 提示词片段登记 | `PromptFragment` 按 `(Priority, Name)` 稳定排序；`RegisterPromptFragment` 可插拔；预览与请求同源 | `internal/agent/prompt.go`、`prompt_registry.go` |
 | ✅ `describe_self` | 只读工具返回模型/模式、工具、Skills、MCP、Rules/Agents、记忆与 session 路径 | `internal/agent/self.go` |
 | ✅ Provider 环境变量与探测 | 环境变量 key 仅入内存不回写；`config test` 分类 Reachable/KeyRejected/ModelMissing/WrongPath/RateLimited | `internal/config/config.go`、`internal/provider/probe.go` |
-| ✅ 可选遥测 | 默认关闭、DO_NOT_TRACK 优先、序列化前脱敏、NDJSON 队列、2xx/400/401/429/5xx 上传语义、CLI status/dump/clear/upload | `internal/telemetry`、`cmd/opentmd/telemetry.go` |
+| ✅ 可选遥测 | 默认关闭、DO_NOT_TRACK 优先、序列化前脱敏、NDJSON 队列、2xx/400/401/429/5xx 上传语义、CLI status/dump/clear/upload | `internal/telemetry`、`internal/cli/telemetry.go` |
 | ✅ Golden 契约测试 | daemon SSE（正常/Provider 错误）与 session events/index 线格式 golden；daemon 禁止导入 provider 内部 | `tests/internal/daemon/testdata`、`tests/internal/session/testdata`、`tests/internal/daemon/contract_test.go` |
 | ✅ 零依赖 i18n | `MsgID` + zh/en 穷尽译表；`OPENTMD_LANG`/`LC_ALL`/`LANG` 决议；接入 `config test` 与 telemetry CLI | `internal/i18n` |
 | ✅ IDE 扩展对齐 | VS Code 使用 `approval_id`/`call_id` 审批、`done.stop_reason`、LSP `unavailable`；契约文档与 golden 对齐 | `extensions/vscode-opentmd`、`opentmd-docs/architecture/ide-extensions.md` |

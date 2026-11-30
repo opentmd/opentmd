@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/opentmd/opentmd-cli/internal/fileio"
 	"github.com/opentmd/opentmd-cli/internal/glob"
@@ -86,17 +87,23 @@ type toolEntry struct {
 }
 
 func NewRegistry(workDir string) *Registry {
+	r := &Registry{}
+	r.init(workDir)
+	return r
+}
+
+// init prepares r in place. Built-in handlers are method values bound to r,
+// so a Registry must never be copied after init (embed it by value and call
+// init on the embedded field instead).
+func (r *Registry) init(workDir string) {
 	if workDir == "" {
 		workDir, _ = os.Getwd()
 	}
-	r := &Registry{
-		workDir:  workDir,
-		tools:    map[string]toolEntry{},
-		parallel: map[string]bool{},
-		disabled: map[string]bool{},
-	}
+	r.workDir = workDir
+	r.tools = map[string]toolEntry{}
+	r.parallel = map[string]bool{}
+	r.disabled = map[string]bool{}
 	r.registerDefaults()
-	return r
 }
 
 func (r *Registry) WorkDir() string {
@@ -109,10 +116,14 @@ func (r *Registry) SetWorkDir(dir string) {
 
 func (r *Registry) registerDefaults() {
 	r.Register(llm.ToolDefinition{
-		Name:        "read_file",
-		Description: "Read a local file. Large files are truncated. Use grep to search content, glob to find files.",
+		Name: "read_file",
+		Description: "Read a local text file. Without offset/limit the raw content is returned (truncated at 64 KiB). " +
+			"With offset and/or limit, lines are returned numbered (cat -n style) so large files can be paged. " +
+			"Binary files are refused. Use grep to search content and glob to find files.",
 		Parameters: objParam(map[string]any{
-			"path": strParam("File path relative to project root"),
+			"path":   strParam("File path relative to project root"),
+			"offset": intRange("1-based line number to start reading from", 1, 0),
+			"limit":  intRange("Maximum number of lines to return (default 2000 when offset is set)", 1, 0),
 		}, "path"),
 	}, r.readFile)
 
@@ -126,12 +137,15 @@ func (r *Registry) registerDefaults() {
 	}, r.writeFile)
 
 	r.Register(llm.ToolDefinition{
-		Name:        "edit_file",
-		Description: "Replace the first occurrence of old_string with new_string in a single file.",
+		Name: "edit_file",
+		Description: "Replace old_string with new_string in a single file. old_string must match exactly " +
+			"(including whitespace) and must be unique in the file; include surrounding lines to disambiguate, " +
+			"or set replace_all to change every occurrence. Read the file before editing it.",
 		Parameters: objParam(map[string]any{
-			"path":       strParam("File path"),
-			"old_string": strParam("Exact text to find"),
-			"new_string": strParam("Replacement text"),
+			"path":        strParam("File path"),
+			"old_string":  strParam("Exact text to find"),
+			"new_string":  strParam("Replacement text (must differ from old_string)"),
+			"replace_all": boolParam("Replace every occurrence instead of requiring a unique match (default false)"),
 		}, "path", "old_string", "new_string"),
 	}, r.editFile)
 
@@ -141,7 +155,7 @@ func (r *Registry) registerDefaults() {
 		Parameters: objParam(map[string]any{
 			"pattern":     strParam("Regex pattern (case-insensitive unless uppercase used)"),
 			"path":        strParam("File or directory (default: project root)"),
-			"max_results": intParam("Max results (default 50)"),
+			"max_results": intRange("Max results (default 50)", 1, 1000),
 		}, "pattern"),
 	}, r.grepTool)
 
@@ -163,10 +177,13 @@ func (r *Registry) registerDefaults() {
 	}, r.listDir)
 
 	r.Register(llm.ToolDefinition{
-		Name:        "bash",
-		Description: "Run a shell command in the project directory. Use for tests, builds, git, etc.",
+		Name: "bash",
+		Description: "Run a shell command in the project directory. Use for tests, builds, git, etc. " +
+			"Output keeps the head and tail when it exceeds 32 KiB; on timeout the partial output is returned. " +
+			"Do not start interactive programs; prefer dedicated tools (read_file, grep, glob) for reading and searching.",
 		Parameters: objParam(map[string]any{
-			"command": strParam("Shell command"),
+			"command":     strParam("Shell command"),
+			"timeout_sec": intRange("Timeout in seconds (default 60, max 600)", 1, int(shell.MaxTimeout/time.Second)),
 		}, "command"),
 	}, r.bash)
 
@@ -200,6 +217,28 @@ func strParam(desc string) map[string]any {
 
 func intParam(desc string) map[string]any {
 	return map[string]any{"type": "integer", "description": desc}
+}
+
+// intRange is an integer parameter with JSON Schema bounds; a bound of 0 is
+// omitted.
+func intRange(desc string, minimum, maximum int) map[string]any {
+	m := intParam(desc)
+	if minimum != 0 {
+		m["minimum"] = minimum
+	}
+	if maximum != 0 {
+		m["maximum"] = maximum
+	}
+	return m
+}
+
+func boolParam(desc string) map[string]any {
+	return map[string]any{"type": "boolean", "description": desc}
+}
+
+// enumParam is a string parameter restricted to the given values.
+func enumParam(desc string, values ...string) map[string]any {
+	return map[string]any{"type": "string", "description": desc, "enum": values}
 }
 
 func (r *Registry) Register(def llm.ToolDefinition, handle Handler) {
@@ -368,18 +407,23 @@ func parseArgs[T any](args json.RawMessage, tool string) (T, error) {
 	return v, nil
 }
 
-type pathArg struct {
-	Path string `json:"path"`
+type readArgs struct {
+	Path   string `json:"path"`
+	Offset int    `json:"offset"`
+	Limit  int    `json:"limit"`
 }
 
 func (r *Registry) readFile(ctx context.Context, args json.RawMessage) (string, error) {
-	a, err := parseArgs[pathArg](args, "read_file")
+	a, err := parseArgs[readArgs](args, "read_file")
 	if err != nil {
 		return "", err
 	}
 	path, err := r.resolve(a.Path)
 	if err != nil {
 		return "", err
+	}
+	if a.Offset > 0 || a.Limit > 0 {
+		return fileio.ReadLines(path, a.Offset, a.Limit, fileio.DefaultMaxBytes)
 	}
 	return fileio.Read(path, fileio.DefaultMaxBytes)
 }
@@ -411,9 +455,10 @@ func (r *Registry) writeFile(ctx context.Context, args json.RawMessage) (string,
 }
 
 type editArgs struct {
-	Path      string `json:"path"`
-	OldString string `json:"old_string"`
-	NewString string `json:"new_string"`
+	Path       string `json:"path"`
+	OldString  string `json:"old_string"`
+	NewString  string `json:"new_string"`
+	ReplaceAll bool   `json:"replace_all"`
 }
 
 func (r *Registry) editFile(ctx context.Context, args json.RawMessage) (string, error) {
@@ -430,11 +475,14 @@ func (r *Registry) editFile(ctx context.Context, args json.RawMessage) (string, 
 			return "", fmt.Errorf("backup: %w", err)
 		}
 	}
-	preview, err := fileio.Edit(path, a.OldString, a.NewString)
+	preview, n, err := fileio.Edit(path, a.OldString, a.NewString, a.ReplaceAll)
 	if err != nil {
 		return "", err
 	}
 	rel, _ := filepath.Rel(r.workDir, path)
+	if n > 1 {
+		return fmt.Sprintf("edited %s (%d replacements)\n%s", rel, n, preview), nil
+	}
 	return fmt.Sprintf("edited %s\n%s", rel, preview), nil
 }
 
@@ -513,7 +561,20 @@ func (r *Registry) listDir(ctx context.Context, args json.RawMessage) (string, e
 }
 
 type bashArgs struct {
-	Command string `json:"command"`
+	Command    string `json:"command"`
+	TimeoutSec int    `json:"timeout_sec"`
+}
+
+// bashTimeout converts a requested timeout into a bounded duration.
+func bashTimeout(sec int) time.Duration {
+	if sec <= 0 {
+		return shell.DefaultTimeout
+	}
+	d := time.Duration(sec) * time.Second
+	if d > shell.MaxTimeout {
+		return shell.MaxTimeout
+	}
+	return d
 }
 
 func (r *Registry) bash(ctx context.Context, args json.RawMessage) (string, error) {
@@ -521,7 +582,7 @@ func (r *Registry) bash(ctx context.Context, args json.RawMessage) (string, erro
 	if err != nil {
 		return "", err
 	}
-	res, err := shell.Run(ctx, a.Command, r.workDir, shell.DefaultTimeout, shell.DefaultMaxOutput)
+	res, err := shell.Run(ctx, a.Command, r.workDir, bashTimeout(a.TimeoutSec), shell.DefaultMaxOutput)
 	if err != nil {
 		return "", err
 	}
@@ -532,6 +593,9 @@ func (r *Registry) searchReplace(ctx context.Context, args json.RawMessage) (str
 	a, err := parseArgs[searchReplaceArgs](args, "search_replace")
 	if err != nil {
 		return "", err
+	}
+	if a.Search == "" {
+		return "", fmt.Errorf("search_replace: search is empty")
 	}
 	root := r.workDir
 	if a.Path != "" {
@@ -568,8 +632,13 @@ func (r *Registry) searchReplace(ctx context.Context, args json.RawMessage) (str
 		if !strings.Contains(content, a.Search) {
 			continue
 		}
+		if r.beforeWrite != nil {
+			if err := r.beforeWrite(path); err != nil {
+				return "", fmt.Errorf("backup: %w", err)
+			}
+		}
 		updated := strings.ReplaceAll(content, a.Search, a.Replace)
-		if err := os.WriteFile(path, []byte(updated), 0o644); err != nil {
+		if err := fileio.Write(path, updated); err != nil {
 			return "", err
 		}
 		changed = append(changed, rel)

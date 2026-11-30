@@ -112,7 +112,7 @@ func NormalizeVersion(v string) string {
 }
 
 // IsNewer reports whether candidate is a strictly higher version than current
-// using dotted numeric comparison. A current version of "dev" (the default for
+// using SemVer precedence (see compareSemver). A current version of "dev" (the default for
 // local builds) never counts as "already latest", so `upgrade` stays useful
 // for source builds.
 func IsNewer(current, candidate string) bool {
@@ -130,48 +130,89 @@ func IsNewer(current, candidate string) bool {
 	return compareSemver(cur, cand) < 0
 }
 
-// compareSemver compares dotted numeric versions. Non-numeric segments are
-// compared lexically, which is enough for the vX.Y.Z tags this project uses.
+// compareSemver orders versions by SemVer 2.0 precedence: dotted core
+// segments compare numerically (missing segments count as 0, so "1.0" ==
+// "1.0.0"), a pre-release sorts before its release ("1.0.0-beta.1" <
+// "1.0.0"), and build metadata ("+...") is ignored. Non-numeric core segments
+// fall back to lexical order.
 func compareSemver(a, b string) int {
-	aParts := splitVersion(a)
-	bParts := splitVersion(b)
-	n := len(aParts)
-	if len(bParts) > n {
-		n = len(bParts)
+	aCore, aPre := splitVersion(a)
+	bCore, bPre := splitVersion(b)
+	n := len(aCore)
+	if len(bCore) > n {
+		n = len(bCore)
 	}
 	for i := 0; i < n; i++ {
-		var ap, bp string
-		if i < len(aParts) {
-			ap = aParts[i]
+		ap, bp := "0", "0"
+		if i < len(aCore) {
+			ap = aCore[i]
 		}
-		if i < len(bParts) {
-			bp = bParts[i]
+		if i < len(bCore) {
+			bp = bCore[i]
 		}
-		if ap == bp {
-			continue
+		if c := compareIdent(ap, bp); c != 0 {
+			return c
 		}
-		an, aErr := atoi(ap)
-		bn, bErr := atoi(bp)
-		if aErr == nil && bErr == nil {
-			if an < bn {
-				return -1
-			}
-			return 1
+	}
+	switch {
+	case aPre == "" && bPre == "":
+		return 0
+	case aPre == "":
+		return 1
+	case bPre == "":
+		return -1
+	}
+	ai, bi := strings.Split(aPre, "."), strings.Split(bPre, ".")
+	for i := 0; i < len(ai) && i < len(bi); i++ {
+		if c := compareIdent(ai[i], bi[i]); c != 0 {
+			return c
 		}
-		if ap < bp {
-			return -1
-		}
+	}
+	return cmpInt(len(ai), len(bi))
+}
+
+// compareIdent compares one version identifier: numbers numerically, numbers
+// before non-numbers, otherwise lexically.
+func compareIdent(a, b string) int {
+	if a == b {
+		return 0
+	}
+	an, aErr := atoi(a)
+	bn, bErr := atoi(b)
+	switch {
+	case aErr == nil && bErr == nil:
+		return cmpInt(an, bn)
+	case aErr == nil:
+		return -1
+	case bErr == nil:
+		return 1
+	case a < b:
+		return -1
+	default:
+		return 1
+	}
+}
+
+func cmpInt(a, b int) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
 		return 1
 	}
 	return 0
 }
 
-func splitVersion(v string) []string {
-	// drop pre-release / build metadata: "1.2.3-rc1" → "1.2.3"
-	if i := strings.IndexAny(v, "-+"); i >= 0 {
+// splitVersion separates the dotted core from the pre-release tag and drops
+// build metadata: "1.2.3-rc.1+abc" → ["1","2","3"], "rc.1".
+func splitVersion(v string) (core []string, pre string) {
+	if i := strings.IndexByte(v, '+'); i >= 0 {
 		v = v[:i]
 	}
-	return strings.Split(v, ".")
+	if i := strings.IndexByte(v, '-'); i >= 0 {
+		v, pre = v[:i], v[i+1:]
+	}
+	return strings.Split(v, "."), pre
 }
 
 func atoi(s string) (int, error) {

@@ -8,7 +8,55 @@
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-11-29
+### Added
+
+- `scripts/dev/ut.sh --report [dir]`：基于 `go test -json` 生成测试报告（`summary.md` 汇总/失败详情/分包覆盖率/最慢用例、JUnit `junit.xml`、`coverage.html`），失败时仍出报告并保留退出码
+- daemon `POST /chat` SSE 新增 `tool_call`（id/name/arguments）与 `tool_result`（id/name/output≤8000 字节/is_error）事件（`Agent.SetToolEventHandler`），原有事件不变
+- VS Code 扩展：工具调用卡片（图标、可点击路径、耗时、参数/输出、edit_file diff）、聊天内联权限审批、编辑器上下文 chip、欢迎页快捷提示
+- VS Code 扩展：聊天支持 Markdown 代码块（复制/插入/新文件）、Stop 中断、历史会话切换与回放、输入历史；
+  编辑器右键 Explain/Fix/Refactor/Tests、Ask About File、Fix Problems、Open Web UI、状态栏、快捷键、`opentmd.autoStartDaemon`；
+  Webview 改用 nonce CSP 并转义用户输入
+- `read_file` 支持 `offset` / `limit` 按行分页读取，输出带行号（cat -n 风格），并提示续读位置
+- `edit_file` 新增 `replace_all` 参数
+- `bash` 新增 `timeout_sec` 参数（默认 60 秒，上限 600 秒）
+- 工具 JSON Schema 增加 `minimum` / `maximum` / `enum` 约束（grep、web_search、read_symbol、diagnostics 等）
+
+### Changed
+
+- CLI 命令树从 `cmd/opentmd` 迁至 `internal/cli`，`cmd/opentmd/main.go` 仅保留薄入口；测试迁至 `tests/internal/cli/`，`cmd/` 下不再有测试文件
+- `edit_file` 与 `parallel_edit_files` 行为对齐：`old_string` 多处匹配时报错而非静默替换第一处；
+  拒绝空 `old_string` 与无变化替换
+- `write_file` / `edit_file` 改为原子写入（临时文件 + rename），保留原文件权限并透写符号链接
+- `read_file` 拒绝二进制文件（NUL 字节检测）；截断提示给出总字节数与续读方式
+- Shell 输出超限时保留首尾（失败信息通常在末尾）；命令超时返回已有输出并标注，而非仅报错
+
+### Fixed
+
+- DAP：适配器回复后立即断开时，`Call` 偶发丢弃已到达的响应并报 `connection closed: EOF`（`TestDialLoopback` 偶发失败）
+- `pwsh` 的 `timeout_sec` 参数此前被忽略
+- `search_replace`：空 `search` 会在所有文件每个字符间插入替换文本，现直接拒绝；
+  改写前未调用文件历史备份导致 `/undo` 无法恢复，现已接入；写入不再丢失文件权限
+- `pathutil.Resolve` 误把工作区内以 `..` 开头的文件名（如 `..config`）判为越界
+- `grep` 以单个文件为搜索根时结果文件名显示为 `.`
+- 工具运行时持有内置工具注册表的副本，导致 `/cd` 后内置工具仍使用旧目录、写文件前的历史备份钩子失效
+  （`/undo`、`/rewind` 无法恢复 agent 写入的文件）
+- `RunTeam` 并行子 agent 累加 token 用量时存在数据竞争
+- 延迟升级（`opentmd upgrade` 在可执行文件被占用或 `--defer` 时）对 tar.gz 资产记录了归档的 sha256，
+  下次启动校验解压后的二进制必然失败；现记录暂存二进制自身的摘要
+- 升级版本比较遵循 SemVer：预发布版低于正式版（`1.0.0-beta.1` → `1.0.0` 可升级），`1.0` 等同 `1.0.0`
+- `web_fetch`：在建连时再次校验目标 IP，堵住 DNS rebinding 绕过 SSRF 防护；截断按字符而非字节计数；
+  `<BR>` 大小写不敏感，`&amp;lt;` 不再被二次解码
+- `web_search`：结果 URL 不再二次 URL 解码；摘要按结果块配对（缺摘要不再错位）；HTTP 非 2xx 时报错
+- 首次运行向导从管道读取 API Key 时丢失输入
+- DAP 失败响应缺少 `success:false` 字段
+- 正则符号回退把 `if (...) {` / `for` / `while` 等控制语句误识别为方法/函数
+- 工作区信任提示框按字节截断，非 ASCII 路径会被截断成乱码并错位
+- 首次运行时 `~/.opentmd` 尚不存在，信任工作区会因无法写入信任列表而失败
+- TUI：`Ctrl+U` 被视口滚动拦截，无法按 `/keys` 所述清空输入行（现输入非空时清空，空时仍半页滚动）
+- TUI：Provider/登录/提问弹窗中退格按字节删除，中文输入会变成乱码；API Key 掩码按字符计数
+- TUI：裸 `@` 文件补全列出的是二级文件而非当前目录的直接子项
+
+## [0.2.0] - 2026-11-28
 
 ### Added
 
@@ -39,20 +87,6 @@
 - golangci-lint 升级到 v2.15.0，新增 `.golangci.yml` 基线配置并清零历史告警。
 - 修复 npm 发布 provenance 校验：核心包与各平台包统一写入 `homepage` /
   `repository`，仓库 URL 规范为 `https://github.com/opentmd/opentmd`。
-
-## [0.1.7] - 2026-11-28
-
-### Added
-
-- 开源仓库基线：CI（gofmt / race / golangci-lint v2 / govulncheck）、Dependabot、
-  issue/PR 模板；Release 流水线在交叉编译前增加 test / race / lint / vscode 门禁
-- `.golangci.yml` 与发布产物 provenance / `SHA256SUMS` 对齐
-
-### Changed
-
-- GitHub 仓库链接与默认升级源统一为 `opentmd/opentmd`（修复 README CI 徽章与安装脚本）
-- 许可证统一为 **MIT**（版权：OpenTMD Contributors）
-- 清理 golangci-lint 历史告警（errcheck / gosimple / ineffassign）并 gofmt 全量包
 
 ## [0.1.0] - 2026-11-28
 

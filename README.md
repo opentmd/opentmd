@@ -51,17 +51,17 @@ npm uninstall -g @opentmd/cli   # npm 用户
 
 | 工具 | 说明 |
 |------|------|
-| `read_file` | 读取文件（大文件截断） |
-| `write_file` | 创建/覆盖文件 |
-| `edit_file` | 单文件精确替换 |
+| `read_file` | 读取文本文件；`offset`/`limit` 按行分页（带行号），大文件截断，拒绝二进制 |
+| `write_file` | 创建/覆盖文件（原子写入，保留原文件权限） |
+| `edit_file` | 单文件精确替换；`old_string` 须唯一，多处匹配需 `replace_all` |
 | `search_replace` | 多文件批量替换 |
 | `grep` | 正则搜索代码 |
 | `glob` | 按模式查找文件 |
 | `ast_grep` | 结构化（AST）搜索，支持 `$NAME` / `$$$ARGS` 元变量与 `rewrite` 预览 |
 | `list_directory` | 列出目录 |
 | `open_file` | 用系统默认程序打开文件 / 目录 / URL |
-| `bash` | 执行 Shell（测试/构建） |
-| `pwsh` | 显式执行 PowerShell（Unix `pwsh` / Windows `powershell`） |
+| `bash` | 执行 Shell（测试/构建）；`timeout_sec` 默认 60、上限 600，超长输出保留首尾，超时返回已有输出 |
+| `pwsh` | 显式执行 PowerShell（Unix `pwsh` / Windows `powershell`），`timeout_sec` 默认 120 |
 | `use_skill` | 加载 SKILL.md 模板 |
 | `list_skills` | 列出可用 Skills（不展开） |
 | `todo` | 多步任务进度跟踪 |

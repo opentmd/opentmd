@@ -1,0 +1,1 @@
+../../tests/internal/tui/update_modal_test.go

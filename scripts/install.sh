@@ -367,7 +367,7 @@ install_from_source() {
   (
     cd "$root"
     CGO_ENABLED=0 go build -trimpath \
-      -ldflags "-s -w -X main.Version=${ver}" \
+      -ldflags "-s -w -X github.com/opentmd/opentmd-cli/internal/version.Version=${ver}" \
       -o "${TMP_DIR}/${BINARY_NAME}" \
       ./cmd/opentmd/
   ) || return 1

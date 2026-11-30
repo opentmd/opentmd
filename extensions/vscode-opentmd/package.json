@@ -12,8 +12,12 @@
   "engines": {
     "vscode": "^1.85.0"
   },
-  "categories": ["Other"],
-  "activationEvents": ["onStartupFinished"],
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
@@ -65,6 +69,50 @@
       {
         "command": "opentmd.showMcpStatus",
         "title": "OpenTMD: Show MCP Status"
+      },
+      {
+        "command": "opentmd.switchSession",
+        "title": "OpenTMD: Switch Session",
+        "icon": "$(history)"
+      },
+      {
+        "command": "opentmd.stop",
+        "title": "OpenTMD: Stop Generation",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "opentmd.explainSelection",
+        "title": "OpenTMD: Explain Selection"
+      },
+      {
+        "command": "opentmd.fixSelection",
+        "title": "OpenTMD: Fix Selection"
+      },
+      {
+        "command": "opentmd.refactorSelection",
+        "title": "OpenTMD: Refactor Selection"
+      },
+      {
+        "command": "opentmd.testSelection",
+        "title": "OpenTMD: Generate Tests for Selection"
+      },
+      {
+        "command": "opentmd.askAboutFile",
+        "title": "OpenTMD: Ask About File"
+      },
+      {
+        "command": "opentmd.fixDiagnostics",
+        "title": "OpenTMD: Fix Problems in Current File"
+      },
+      {
+        "command": "opentmd.openWebUI",
+        "title": "OpenTMD: Open Web UI",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "opentmd.openSettings",
+        "title": "OpenTMD: Open Settings",
+        "icon": "$(gear)"
       }
     ],
     "viewsContainers": {
@@ -96,6 +144,21 @@
     "menus": {
       "view/title": [
         {
+          "command": "opentmd.switchSession",
+          "when": "view == opentmd.chatView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "opentmd.openWebUI",
+          "when": "view == opentmd.chatView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "opentmd.openSettings",
+          "when": "view == opentmd.chatView",
+          "group": "navigation@3"
+        },
+        {
           "command": "opentmd.refreshLsp",
           "when": "view == opentmd.lspView",
           "group": "navigation"
@@ -120,6 +183,51 @@
           "when": "view == opentmd.mcpView",
           "group": "navigation"
         }
+      ],
+      "editor/context": [
+        {
+          "submenu": "opentmd.editorMenu",
+          "when": "editorHasSelection",
+          "group": "navigation@100"
+        }
+      ],
+      "opentmd.editorMenu": [
+        {
+          "command": "opentmd.explainSelection",
+          "group": "1_selection@1"
+        },
+        {
+          "command": "opentmd.fixSelection",
+          "group": "1_selection@2"
+        },
+        {
+          "command": "opentmd.refactorSelection",
+          "group": "1_selection@3"
+        },
+        {
+          "command": "opentmd.testSelection",
+          "group": "1_selection@4"
+        },
+        {
+          "command": "opentmd.sendSelection",
+          "group": "1_selection@5"
+        },
+        {
+          "command": "opentmd.fixDiagnostics",
+          "group": "2_file@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "opentmd.askAboutFile",
+          "group": "navigation@100"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "opentmd.askAboutFile",
+          "group": "navigation@100"
+        }
       ]
     },
     "configuration": {
@@ -134,17 +242,51 @@
           "type": "string",
           "default": "opentmd",
           "description": "Path to opentmd binary"
+        },
+        "opentmd.autoStartDaemon": {
+          "type": "boolean",
+          "default": true,
+          "description": "发送消息时若 daemon 未运行则自动启动"
         }
       }
-    }
+    },
+    "submenus": [
+      {
+        "id": "opentmd.editorMenu",
+        "label": "OpenTMD"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "opentmd.openChat",
+        "key": "ctrl+alt+o",
+        "mac": "cmd+alt+o"
+      },
+      {
+        "command": "opentmd.explainSelection",
+        "key": "ctrl+alt+e",
+        "mac": "cmd+alt+e",
+        "when": "editorHasSelection"
+      },
+      {
+        "command": "opentmd.fixSelection",
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f",
+        "when": "editorHasSelection"
+      }
+    ]
   },
   "scripts": {
     "compile": "tsc -p .",
-    "watch": "tsc -watch -p ."
+    "watch": "tsc -watch -p .",
+    "package": "node -r ./scripts/polyfill.js node_modules/@vscode/vsce/vsce package --no-dependencies -o dist/opentmd-vscode.vsix",
+    "vscode:prepublish": "npm run compile"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
     "@types/vscode": "^1.85.0",
-    "typescript": "^5.3.3"
-  }
+    "typescript": "^5.3.3",
+    "@vscode/vsce": "^2.32.0"
+  },
+  "homepage": "https://github.com/opentmd/opentmd-cli"
 }

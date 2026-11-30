@@ -32,6 +32,19 @@ type Message struct {
 	Event      string          `json:"event,omitempty"`
 }
 
+// MarshalJSON always emits "success" on responses: the DAP spec makes it
+// mandatory, so a failed response must carry an explicit false.
+func (m Message) MarshalJSON() ([]byte, error) {
+	type plain Message
+	if m.Type != "response" {
+		return json.Marshal(plain(m))
+	}
+	return json.Marshal(struct {
+		plain
+		Success bool `json:"success"`
+	}{plain(m), m.Success})
+}
+
 // Client speaks DAP over an arbitrary read-write connection.
 type Client struct {
 	rw io.ReadWriteCloser
@@ -243,9 +256,9 @@ func (c *Client) Call(ctx context.Context, command string, args any, out any) er
 		delete(c.pending, seq)
 		c.mu.Unlock()
 		return ctx.Err()
-	case <-c.done:
-		return c.closeErr()
 	}
+	// No <-c.done case: fail() closes every pending channel, and a response
+	// that arrived just before the adapter hung up must not be dropped.
 }
 
 func (c *Client) closeErr() error {

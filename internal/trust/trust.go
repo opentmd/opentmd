@@ -72,6 +72,10 @@ func saveStore(sf *storeFile) error {
 		return fmt.Errorf("marshal trust store: %w", err)
 	}
 	data = append(data, '\n')
+	// First run (e.g. `--trust` before config.Ensure) may not have ~/.opentmd yet.
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("create config dir: %w", err)
+	}
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		return fmt.Errorf("write trust store: %w", err)
 	}

@@ -7,15 +7,23 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const DefaultTimeout = 60 * time.Second
 const DefaultMaxOutput = 32 * 1024
 
+// MaxTimeout bounds caller-supplied timeouts for agent shell tools.
+const MaxTimeout = 10 * time.Minute
+
 type Result struct {
 	Stdout   string
 	Stderr   string
 	ExitCode int
+	// TimedOut is set when the command was killed because its own timeout
+	// elapsed (not when the caller's context was cancelled).
+	TimedOut bool
+	Timeout  time.Duration
 }
 
 func Run(ctx context.Context, command string, workDir string, timeout time.Duration, maxOutput int) (*Result, error) {
@@ -30,6 +38,7 @@ func Run(ctx context.Context, command string, workDir string, timeout time.Durat
 		maxOutput = DefaultMaxOutput
 	}
 
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -48,6 +57,13 @@ func Run(ctx context.Context, command string, workDir string, timeout time.Durat
 		Stderr: truncate(stderr.String(), maxOutput),
 	}
 	if err != nil {
+		if parent.Err() == nil && ctx.Err() == context.DeadlineExceeded {
+			// Keep the partial output: it usually shows where the command hung.
+			res.TimedOut = true
+			res.Timeout = timeout
+			res.ExitCode = -1
+			return res, nil
+		}
 		if exitErr, ok := err.(*exec.ExitError); ok {
 			res.ExitCode = exitErr.ExitCode()
 			return res, nil
@@ -60,11 +76,22 @@ func Run(ctx context.Context, command string, workDir string, timeout time.Durat
 	return res, nil
 }
 
+// truncate keeps the head and the tail of s: build and test failures are
+// usually reported at the end, while the start shows what was being run.
 func truncate(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	return s[:max] + "\n[output truncated]"
+	head := max / 2
+	tail := max - head
+	for head > 0 && !utf8.RuneStart(s[head]) {
+		head--
+	}
+	start := len(s) - tail
+	for start < len(s) && !utf8.RuneStart(s[start]) {
+		start++
+	}
+	return s[:head] + fmt.Sprintf("\n[... output truncated: %d bytes omitted ...]\n", start-head) + s[start:]
 }
 
 func FormatResult(res *Result) string {
@@ -79,6 +106,9 @@ func FormatResult(res *Result) string {
 		}
 		sb.WriteString("stderr:\n")
 		sb.WriteString(res.Stderr)
+	}
+	if res.TimedOut {
+		fmt.Fprintf(&sb, "\n[command timed out after %s and was killed; output above is partial]", res.Timeout)
 	}
 	sb.WriteString(fmt.Sprintf("\nexit_code: %d", res.ExitCode))
 	return sb.String()

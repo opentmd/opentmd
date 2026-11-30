@@ -128,7 +128,10 @@ func searchFile(path, root string, re *regexp.Regexp, literal string, ctx, limit
 		return nil, err
 	}
 
-	rel, _ := filepath.Rel(root, path)
+	rel, err := filepath.Rel(root, path)
+	if err != nil || rel == "." {
+		rel = filepath.Base(path)
+	}
 	var out []Match
 	for i, line := range lines {
 		matched := false

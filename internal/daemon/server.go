@@ -8,6 +8,7 @@ import (
 	"os"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/opentmd/opentmd-cli/internal/agent"
@@ -292,6 +293,19 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		sendSSE(w, flusher, "lsp_connect", data)
 	})
 	defer ag.SetLSPEventHandler(nil)
+	ag.SetToolEventHandler(func(ev agent.ToolEvent) {
+		if ev.Phase == "start" {
+			sendSSE(w, flusher, "tool_call", map[string]string{
+				"id": ev.ID, "name": ev.Name, "arguments": ev.Arguments,
+			})
+			return
+		}
+		sendSSE(w, flusher, "tool_result", map[string]any{
+			"id": ev.ID, "name": ev.Name, "is_error": ev.IsError,
+			"output": truncateToolOutput(ev.Output, maxToolOutputSSE),
+		})
+	})
+	defer ag.SetToolEventHandler(nil)
 
 	res, err := ag.ChatTurn(ctx, req.Message, func(chunk string) error {
 		sendSSE(w, flusher, "text", map[string]string{"content": chunk})
@@ -494,6 +508,18 @@ func parseDecision(s string) permission.Decision {
 	default:
 		return permission.Deny
 	}
+}
+
+const maxToolOutputSSE = 8000
+
+func truncateToolOutput(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "\n… (已截断)"
 }
 
 func sendSSE(w http.ResponseWriter, flusher http.Flusher, event string, data any) {

@@ -58,10 +58,8 @@ func (fi *fileIndex) walk() []fileEntry {
 		if isDir {
 			s += "/"
 		}
-		depth := strings.Count(s, "/")
-		if isDir {
-			depth++
-		}
+		// depth = number of path segments ("a.go" and "src/" are 1).
+		depth := strings.Count(strings.TrimSuffix(s, "/"), "/") + 1
 		out = append(out, fileEntry{relPath: s, isDir: isDir, depth: depth})
 		return nil
 	})
@@ -85,9 +83,9 @@ func shouldSkipMentionPath(rel string) bool {
 func (fi *fileIndex) filter(scopeDir, filter string) []fileEntry {
 	fi.ensure()
 	filterLower := strings.ToLower(filter)
-	scopeDepth := strings.Count(scopeDir, "/")
+	scopeDepth := 0
 	if scopeDir != "" {
-		scopeDepth++
+		scopeDepth = strings.Count(strings.TrimSuffix(scopeDir, "/"), "/") + 1
 	}
 
 	var matched []fileEntry

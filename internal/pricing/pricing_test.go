@@ -1,0 +1,1 @@
+../../tests/internal/pricing/pricing_test.go

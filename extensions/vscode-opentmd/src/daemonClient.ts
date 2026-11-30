@@ -46,6 +46,14 @@ export interface ConfigSummary {
   };
 }
 
+export interface SessionSummary {
+  id: string;
+  title: string;
+  created_at?: string;
+  updated_at?: string;
+  messages?: { role: string; content: string; summary?: boolean }[];
+}
+
 export type ChatEventHandler = (event: string, data: Record<string, string>) => void;
 
 export class DaemonClient {
@@ -127,6 +135,10 @@ export class DaemonClient {
     return this.request('POST', '/mcp/reload').then(() => undefined);
   }
 
+  listSessions(): Promise<SessionSummary[]> {
+    return this.request<SessionSummary[] | null>('GET', '/sessions').then((r) => r ?? []);
+  }
+
   newSession(): Promise<string> {
     return this.request<{ session_id: string }>('POST', '/sessions/new').then((r) => r.session_id);
   }
@@ -143,7 +155,7 @@ export class DaemonClient {
   chat(
     message: string,
     onEvent: ChatEventHandler,
-    opts?: { sessionId?: string; workDir?: string },
+    opts?: { sessionId?: string; workDir?: string; signal?: AbortSignal },
   ): Promise<{ sessionId?: string }> {
     const payload = JSON.stringify({
       message,
@@ -185,6 +197,7 @@ export class DaemonClient {
             onEvent(ev.event, ev.data);
           }
         });
+        res.on('aborted', () => resolve({ sessionId }));
         res.on('end', () => {
           if (buffer.trim()) {
             const ev = parseSSE(buffer);
@@ -197,7 +210,11 @@ export class DaemonClient {
           resolve({ sessionId });
         });
       });
-      req.on('error', reject);
+      req.on('error', (err) => {
+        if (opts?.signal?.aborted) resolve({ sessionId });
+        else reject(err);
+      });
+      opts?.signal?.addEventListener('abort', () => req.destroy(), { once: true });
       req.write(payload);
       req.end();
     });
@@ -230,7 +247,7 @@ export function spawnDaemon(binary: string, port: number, workDir?: string): Pro
     }).unref();
     setTimeout(() => {
       new DaemonClient(port).health().then(resolve);
-    }, 800);
+    }, 1500);
   });
 }
 
@@ -246,4 +263,14 @@ export async function withDaemonClient<T>(fn: (client: DaemonClient) => Promise<
     throw new Error('Daemon 未运行，请执行 OpenTMD: Start Daemon');
   }
   return fn(client);
+}
+
+/** Health-checks the daemon and, when opentmd.autoStartDaemon is on, spawns it. */
+export async function ensureDaemon(client: DaemonClient, port: number, workDir?: string): Promise<boolean> {
+  if (await client.health()) return true;
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const vscode = require('vscode') as typeof import('vscode');
+  const cfg = vscode.workspace.getConfiguration('opentmd');
+  if (!cfg.get<boolean>('autoStartDaemon', true)) return false;
+  return spawnDaemon(cfg.get<string>('binaryPath', 'opentmd'), port, workDir);
 }

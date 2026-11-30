@@ -1,0 +1,1 @@
+../../tests/internal/cli/cli_test.go

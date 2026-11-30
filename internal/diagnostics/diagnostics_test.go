@@ -1,0 +1,1 @@
+../../tests/internal/diagnostics/diagnostics_test.go

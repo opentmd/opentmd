@@ -74,6 +74,7 @@ func (a *Agent) executeToolCalls(ctx context.Context, full []llm.Message, calls 
 		statuses := make([]string, len(calls))
 		for i, tc := range calls {
 			statuses[i] = a.reportToolStatus(tc, onStatus)
+			a.emitToolEvent(ToolEvent{Phase: "start", ID: tc.ID, Name: tc.Name, Arguments: tc.Arguments})
 		}
 		outcomes := executeParallel(ctx, a.tools, calls, guard)
 		for i, tc := range calls {
@@ -89,6 +90,7 @@ func (a *Agent) executeToolCalls(ctx context.Context, full []llm.Message, calls 
 				}
 			}
 			a.recordToolOutput(statuses[i], result)
+			a.emitToolEvent(ToolEvent{Phase: "result", ID: tc.ID, Name: tc.Name, Output: result, IsError: strings.HasPrefix(result, "error:")})
 			full = append(full, llm.Message{
 				Role:       llm.RoleTool,
 				Content:    result,
@@ -100,6 +102,7 @@ func (a *Agent) executeToolCalls(ctx context.Context, full []llm.Message, calls 
 
 	for _, tc := range calls {
 		status := a.reportToolStatus(tc, onStatus)
+		a.emitToolEvent(ToolEvent{Phase: "start", ID: tc.ID, Name: tc.Name, Arguments: tc.Arguments})
 		var result string
 		if blocked, msg := guard.check(tc.Name, tc.Arguments); blocked {
 			result = msg
@@ -116,6 +119,7 @@ func (a *Agent) executeToolCalls(ctx context.Context, full []llm.Message, calls 
 			}
 		}
 		a.recordToolOutput(status, result)
+		a.emitToolEvent(ToolEvent{Phase: "result", ID: tc.ID, Name: tc.Name, Output: result, IsError: strings.HasPrefix(result, "error:")})
 		full = append(full, llm.Message{
 			Role:       llm.RoleTool,
 			Content:    result,

@@ -109,16 +109,7 @@ func Run(ctx context.Context, c *Client, opts Options) (*Result, error) {
 	res := &Result{From: opts.CurrentVersion, Version: m.Version, Exe: exe}
 
 	if opts.Defer {
-		staged := filepath.Join(StagedDir(opts.ConfigDir), binaryName+exeSuffix())
-		if err := copyFile(binary, staged); err != nil {
-			return nil, err
-		}
-		if err := Stage(opts.ConfigDir, PendingUpgrade{
-			Version: m.Version,
-			Staged:  staged,
-			SHA256:  entry.SHA256,
-			Size:    entry.Size,
-		}); err != nil {
+		if err := stageBinary(opts.ConfigDir, binary, m.Version); err != nil {
 			return nil, err
 		}
 		res.Deferred = true
@@ -142,16 +133,7 @@ func Run(ctx context.Context, c *Client, opts Options) (*Result, error) {
 		}
 		// Executable is locked: fall back to a deferred upgrade.
 		progress("executable is locked, staging for next start")
-		staged := filepath.Join(StagedDir(opts.ConfigDir), binaryName+exeSuffix())
-		if err := copyFile(binary, staged); err != nil {
-			return nil, err
-		}
-		if err := Stage(opts.ConfigDir, PendingUpgrade{
-			Version: m.Version,
-			Staged:  staged,
-			SHA256:  entry.SHA256,
-			Size:    entry.Size,
-		}); err != nil {
+		if err := stageBinary(opts.ConfigDir, binary, m.Version); err != nil {
 			return nil, err
 		}
 		res.Deferred = true
@@ -209,4 +191,28 @@ func isGzip(path string) bool {
 		return false
 	}
 	return magic[0] == 0x1f && magic[1] == 0x8b
+}
+
+// stageBinary copies the verified binary into the staged dir and records it
+// for the next start. The recorded digest is that of the staged file itself:
+// for archive assets the manifest digest covers the archive, not the binary.
+func stageBinary(configDir, binary, version string) error {
+	staged := filepath.Join(StagedDir(configDir), binaryName+exeSuffix())
+	if err := copyFile(binary, staged); err != nil {
+		return err
+	}
+	sum, err := fileSHA256(staged)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(staged)
+	if err != nil {
+		return fmt.Errorf("stat staged binary: %w", err)
+	}
+	return Stage(configDir, PendingUpgrade{
+		Version: version,
+		Staged:  staged,
+		SHA256:  sum,
+		Size:    info.Size(),
+	})
 }

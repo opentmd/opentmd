@@ -15,7 +15,7 @@ func (r *Runtime) registerWebTools() {
 		Description: "Search the web for documentation, APIs, libraries, or information not available locally.",
 		Parameters: objParam(map[string]any{
 			"query":       strParam("Search query"),
-			"max_results": intParam("Max results (default 8, max 20)"),
+			"max_results": intRange("Max results (default 8, max 20)", 1, 20),
 		}, "query"),
 	}, r.webSearch)
 
@@ -24,7 +24,7 @@ func (r *Runtime) registerWebTools() {
 		Description: "Fetch a public http(s) URL and return readable text content.",
 		Parameters: objParam(map[string]any{
 			"url":       strParam("URL to fetch"),
-			"max_chars": intParam("Max characters to return (default 20000)"),
+			"max_chars": intRange("Max characters to return (default 20000)", 1, 0),
 		}, "url"),
 	}, r.webFetch)
 }
@@ -44,7 +44,7 @@ func (r *Runtime) registerSemanticTools() {
 		Parameters: objParam(map[string]any{
 			"path":          strParam("Source file path"),
 			"symbol":        strParam("Symbol name"),
-			"context_lines": intParam("Context lines around symbol (default 8)"),
+			"context_lines": intRange("Context lines around symbol (default 8)", 0, 200),
 		}, "path", "symbol"),
 	}, r.readSymbol)
 }
@@ -55,7 +55,7 @@ func (r *Runtime) registerDiagnosticsTool() {
 		Description: "Get real-time compiler/linter diagnostics from Language Server Protocol (gopls, rust-analyzer, typescript-language-server, pylsp, etc.).",
 		Parameters: objParam(map[string]any{
 			"path":     strParam("Optional file path to check"),
-			"severity": strParam("Filter: error, warning, or all (default error)"),
+			"severity": enumParam("Severity filter (default error)", "error", "warning", "all"),
 		}),
 	}, r.diagnosticsTool)
 }

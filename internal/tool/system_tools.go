@@ -8,9 +8,13 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/opentmd/opentmd-cli/internal/llm"
+	"github.com/opentmd/opentmd-cli/internal/shell"
 )
+
+const pwshDefaultTimeoutSec = 120
 
 // registerSystemTools adds the self-description, skill listing, PowerShell and
 // desktop-open tools that round out the atomcode tool surface.
@@ -34,7 +38,7 @@ func (r *Runtime) registerSystemTools() {
 			"Use it only when the command relies on PowerShell syntax; prefer bash otherwise.",
 		Parameters: objParam(map[string]any{
 			"command":     strParam("PowerShell command to run"),
-			"timeout_sec": intParam("Timeout in seconds (default 120)"),
+			"timeout_sec": intRange("Timeout in seconds (default 120, max 600)", 1, int(shell.MaxTimeout/time.Second)),
 		}, "command"),
 	}, r.pwsh)
 
@@ -115,13 +119,18 @@ func (r *Runtime) listSkills(_ context.Context, args json.RawMessage) (string, e
 
 func (r *Runtime) pwsh(ctx context.Context, args json.RawMessage) (string, error) {
 	a, err := parseArgs[struct {
-		Command string `json:"command"`
+		Command    string `json:"command"`
+		TimeoutSec int    `json:"timeout_sec"`
 	}](args, "pwsh")
 	if err != nil {
 		return "", err
 	}
 	if strings.TrimSpace(a.Command) == "" {
 		return "", fmt.Errorf("pwsh: command is required")
+	}
+	timeout := a.TimeoutSec
+	if timeout <= 0 {
+		timeout = pwshDefaultTimeoutSec
 	}
 	binary := "pwsh"
 	if runtime.GOOS == "windows" {
@@ -139,7 +148,8 @@ func (r *Runtime) pwsh(ctx context.Context, args json.RawMessage) (string, error
 		}
 	}
 	payload, err := json.Marshal(bashArgs{
-		Command: binary + " -NoLogo -NoProfile -NonInteractive -Command " + shellQuote(a.Command),
+		Command:    binary + " -NoLogo -NoProfile -NonInteractive -Command " + shellQuote(a.Command),
+		TimeoutSec: timeout,
 	})
 	if err != nil {
 		return "", err

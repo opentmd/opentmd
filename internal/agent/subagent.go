@@ -139,9 +139,7 @@ func (a *Agent) runIsolated(ctx context.Context, prompt, system, model string, d
 		if err != nil {
 			return "", fmt.Errorf("task: %w", err)
 		}
-		if a.usage != nil {
-			a.usage.Add(resp.Usage)
-		}
+		a.addUsage(resp.Usage)
 		if len(resp.ToolCalls) == 0 {
 			return strings.TrimSpace(resp.Content), nil
 		}

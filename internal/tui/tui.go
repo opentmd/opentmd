@@ -442,6 +442,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.handleHistoryKey(msg.Type) {
 			return m, nil
 		}
+		// Ctrl+U clears a non-empty input line (as /keys advertises); on an
+		// empty line it falls through to half-page scrolling.
+		if msg.Type == tea.KeyCtrlU && m.input.Value() != "" {
+			m.input.Reset()
+			m.historyIndex = -1
+			return m, nil
+		}
 		if m.handleViewportScroll(msg) {
 			m.refreshViewport()
 			return m, nil
@@ -452,10 +459,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.insertNewline()
 			}
 			return m.submitInput()
-		case tea.KeyCtrlU:
-			m.input.Reset()
-			m.historyIndex = -1
-			return m, nil
 		}
 	}
 

@@ -1260,7 +1260,9 @@ func (m *Model) handleShellBang(command string) tea.Cmd {
 		if out == "" {
 			out = fmt.Sprintf("(无输出，退出码 %d)", res.ExitCode)
 		}
-		if res.ExitCode != 0 {
+		if res.TimedOut {
+			out = fmt.Sprintf("%s\n(命令超时 %s，已终止)", out, res.Timeout)
+		} else if res.ExitCode != 0 {
 			out = fmt.Sprintf("%s\n(退出码 %d)", out, res.ExitCode)
 		}
 		return noticeMsg{text: out}

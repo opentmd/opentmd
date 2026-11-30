@@ -25,7 +25,7 @@ go test ./internal/config -run TestName -v     # one test
 
 ## Architecture
 
-Modular monolith: `cmd/opentmd` (Cobra: root/TUI, `login`, `config`, `daemon`, `mcp`, headless `-p`) → `internal/agent` (multi-step orchestrator) which composes:
+Modular monolith: `cmd/opentmd` (thin main) → `internal/cli` (Cobra: root/TUI, `login`, `config`, `daemon`, `mcp`, headless `-p`) → `internal/agent` (multi-step orchestrator) which composes:
 
 - `provider` (factory: OpenAI-compatible / Ollama) → `deepseek` (HTTP/SSE client) with types/interfaces in `llm`
 - `tool` (registry + runtime) backed by `fileio`, `shell` (interpreter chosen by `shell.Shell()`: `pwsh`/`powershell` on Windows, `$OPENTMD_SHELL`/`$SHELL`/`bash`/`sh` on Unix), `grep`, `glob`, `lsp`, `mcp`, `skill`, `web`, `semantic` (tree-sitter), `diagnostics`

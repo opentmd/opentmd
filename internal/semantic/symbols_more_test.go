@@ -1,0 +1,1 @@
+../../tests/internal/semantic/symbols_more_test.go

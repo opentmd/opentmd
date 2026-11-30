@@ -79,5 +79,8 @@ mock/
 
 # ── Maintainer-local helper scripts ─────────────────
 # Keep a tracked README; ignore everything else under scripts/dev/
-/scripts/dev/*
+# /scripts/dev/*
 !/scripts/dev/README.md
+
+# ut.sh --report 产物
+/test-report/

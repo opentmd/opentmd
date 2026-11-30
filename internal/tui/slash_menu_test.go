@@ -1,0 +1,1 @@
+../../tests/internal/tui/slash_menu_test.go

@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/opentmd/opentmd-cli/internal/shell"
 )
 
 func TestDescribeSelf(t *testing.T) {
@@ -99,5 +102,32 @@ func TestSystemToolsRegistered(t *testing.T) {
 		if !have[name] {
 			t.Fatalf("tool %q not registered", name)
 		}
+	}
+}
+
+func TestBashTimeoutBounds(t *testing.T) {
+	if got := bashTimeout(0); got != shell.DefaultTimeout {
+		t.Fatalf("default = %v", got)
+	}
+	if got := bashTimeout(100000); got != shell.MaxTimeout {
+		t.Fatalf("cap = %v", got)
+	}
+	if got := bashTimeout(5); got != 5*time.Second {
+		t.Fatalf("explicit = %v", got)
+	}
+}
+
+func TestEditFileReplaceAllViaTool(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("x x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRegistry(dir)
+	if _, err := r.editFile(context.Background(), json.RawMessage(`{"path":"a.txt","old_string":"x","new_string":"y"}`)); err == nil {
+		t.Fatal("ambiguous edit should fail")
+	}
+	out, err := r.editFile(context.Background(), json.RawMessage(`{"path":"a.txt","old_string":"x","new_string":"y","replace_all":true}`))
+	if err != nil || !strings.Contains(out, "2 replacements") {
+		t.Fatalf("out=%q err=%v", out, err)
 	}
 }

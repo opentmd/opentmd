@@ -69,7 +69,6 @@ func NewRuntime(workDir string, opts Options) (*Runtime, error) {
 	_ = gidx.LoadOrBuild()
 
 	r := &Runtime{
-		Registry:   *NewRegistry(workDir),
 		cfg:        opts.Config,
 		perm:       permission.NewStore(),
 		hooks:      hooks,
@@ -83,6 +82,7 @@ func NewRuntime(workDir string, opts Options) (*Runtime, error) {
 		findings:   &findingLog{},
 		opts:       opts,
 	}
+	r.Registry.init(workDir)
 	if opts.Config != nil {
 		r.perm.SetRules(permission.Rules{Allow: opts.Config.Permissions.Allow, Deny: opts.Config.Permissions.Deny})
 	}

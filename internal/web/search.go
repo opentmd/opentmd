@@ -53,6 +53,9 @@ func Search(ctx context.Context, query string, maxResults int) (string, error) {
 		return "", fmt.Errorf("search request: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("search HTTP %d (the search provider may be rate limiting; retry later)", resp.StatusCode)
+	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	if err != nil {
@@ -77,21 +80,26 @@ func Search(ctx context.Context, query string, maxResults int) (string, error) {
 }
 
 func parseDDGResults(html string, max int) []SearchResult {
-	matches := ddgLinkRe.FindAllStringSubmatch(html, max)
-	if len(matches) == 0 {
+	links := ddgLinkRe.FindAllStringSubmatchIndex(html, max)
+	if len(links) == 0 {
 		return nil
 	}
-	snippets := ddgSnippetRe.FindAllStringSubmatch(html, max)
 	var out []SearchResult
-	for i, m := range matches {
-		if len(m) < 3 {
+	for i, m := range links {
+		if len(m) < 6 {
 			continue
 		}
-		title := stripTags(m[2])
-		link := decodeDDGURL(m[1])
+		title := stripTags(html[m[4]:m[5]])
+		link := decodeDDGURL(html[m[2]:m[3]])
+		// Pair each result with the snippet inside its own block so a result
+		// without a snippet does not shift the rest.
+		end := len(html)
+		if i+1 < len(links) {
+			end = links[i+1][0]
+		}
 		snippet := ""
-		if i < len(snippets) && len(snippets[i]) > 1 {
-			snippet = stripTags(snippets[i][1])
+		if sm := ddgSnippetRe.FindStringSubmatch(html[m[1]:end]); len(sm) > 1 {
+			snippet = stripTags(sm[1])
 		}
 		out = append(out, SearchResult{Title: title, URL: link, Snippet: snippet})
 	}
@@ -105,10 +113,10 @@ func decodeDDGURL(raw string) string {
 	}
 	if strings.Contains(raw, "uddg=") {
 		if u, err := url.Parse(raw); err == nil {
+			// Query().Get already percent-decodes; decoding again would
+			// corrupt targets containing %25 or '+'.
 			if v := u.Query().Get("uddg"); v != "" {
-				if decoded, err := url.QueryUnescape(v); err == nil {
-					return decoded
-				}
+				return v
 			}
 		}
 	}
@@ -117,9 +125,9 @@ func decodeDDGURL(raw string) string {
 
 func stripTags(s string) string {
 	s = tagRe.ReplaceAllString(s, "")
-	s = strings.ReplaceAll(s, "&amp;", "&")
 	s = strings.ReplaceAll(s, "&lt;", "<")
 	s = strings.ReplaceAll(s, "&gt;", ">")
 	s = strings.ReplaceAll(s, "&quot;", `"`)
+	s = strings.ReplaceAll(s, "&amp;", "&")
 	return strings.Join(strings.Fields(s), " ")
 }

@@ -50,6 +50,7 @@ type Agent struct {
 	hooks      *hook.Executor
 	opts       Options
 	usage      *UsageStats
+	usageMu    sync.Mutex // guards usage; team sub-agents report concurrently
 
 	steerMu     sync.Mutex
 	steerCh     chan string
@@ -65,6 +66,8 @@ type Agent struct {
 	promptFragments []PromptFragment
 
 	telemetry *telemetry.Recorder
+
+	toolEvents atomic.Pointer[ToolEventHandler]
 }
 
 func New(cfg *config.Config, sess *session.Store, opts Options) (*Agent, error) {
@@ -141,6 +144,35 @@ func (a *Agent) AutoApprove() bool {
 
 type StreamHandler func(chunk string) error
 type StatusHandler func(status string)
+
+// ToolEvent is a structured tool lifecycle notification for IDE front-ends.
+// Phase is "start" or "result"; Output/IsError are set on "result" only.
+type ToolEvent struct {
+	Phase     string
+	ID        string
+	Name      string
+	Arguments string
+	Output    string
+	IsError   bool
+}
+
+type ToolEventHandler func(ToolEvent)
+
+// SetToolEventHandler installs (or, with nil, removes) the structured tool
+// event sink. Events are emitted from the turn goroutine in call order.
+func (a *Agent) SetToolEventHandler(h ToolEventHandler) {
+	if h == nil {
+		a.toolEvents.Store(nil)
+		return
+	}
+	a.toolEvents.Store(&h)
+}
+
+func (a *Agent) emitToolEvent(ev ToolEvent) {
+	if h := a.toolEvents.Load(); h != nil {
+		(*h)(ev)
+	}
+}
 
 func (a *Agent) Chat(ctx context.Context, userInput string, onChunk StreamHandler) (string, error) {
 	return a.ChatWithStatus(ctx, userInput, onChunk, nil)
@@ -235,9 +267,7 @@ func (a *Agent) runLoop(ctx context.Context, messages []llm.Message, onChunk Str
 			}
 			return TurnResult{StopReason: reason, Err: err, Steered: steered}
 		}
-		if a.usage != nil {
-			a.usage.Add(resp.Usage)
-		}
+		a.addUsage(resp.Usage)
 
 		if len(resp.ToolCalls) > 0 {
 			full = append(full, llm.Message{

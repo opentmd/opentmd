@@ -343,3 +343,13 @@ func (m *Model) contentWidth() int {
 	}
 	return w
 }
+
+// dropLastRune removes the final rune (not byte) so backspace never leaves
+// invalid UTF-8 behind in text buffers.
+func dropLastRune(s string) string {
+	if s == "" {
+		return s
+	}
+	_, size := utf8.DecodeLastRuneInString(s)
+	return s[:len(s)-size]
+}

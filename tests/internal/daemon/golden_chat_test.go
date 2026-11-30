@@ -141,3 +141,36 @@ func parseSSE(t *testing.T, raw string) []sseEvent {
 	}
 	return events
 }
+
+// TestChatSSEToolEvents pins the additive tool_call / tool_result events the
+// VS Code extension renders as tool cards.
+func TestChatSSEToolEvents(t *testing.T) {
+	var calls int
+	providerSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		calls++
+		if calls == 1 {
+			_, _ = w.Write([]byte(`data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"list_directory","arguments":"{\"path\":\".\"}"}}]}}]}` + "\n\n"))
+			_, _ = w.Write([]byte(`data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}` + "\n\n"))
+			return
+		}
+		_, _ = w.Write([]byte(`data: {"choices":[{"delta":{"content":"done"}}]}` + "\n\n"))
+		_, _ = w.Write([]byte(`data: {"choices":[{"delta":{},"finish_reason":"stop"}]}` + "\n\n"))
+	}))
+	defer providerSrv.Close()
+
+	events := runChatForGolden(t, providerSrv)
+	var order []string
+	for _, ev := range events {
+		switch ev.Event {
+		case "tool_call", "tool_result":
+			order = append(order, ev.Event)
+			if ev.Data["id"] != "c1" || ev.Data["name"] != "list_directory" {
+				t.Fatalf("bad %s payload: %+v", ev.Event, ev.Data)
+			}
+		}
+	}
+	if strings.Join(order, ",") != "tool_call,tool_result" {
+		t.Fatalf("expected tool_call then tool_result, got %v in %+v", order, events)
+	}
+}

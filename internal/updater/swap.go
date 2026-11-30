@@ -38,21 +38,28 @@ func VerifyChecksum(path, want string) error {
 		return fmt.Errorf("empty checksum")
 	}
 
-	f, err := os.Open(path)
+	got, err := fileSHA256(path)
 	if err != nil {
-		return fmt.Errorf("open %s: %w", path, err)
+		return err
 	}
-	defer func() { _ = f.Close() }()
-
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return fmt.Errorf("hash %s: %w", path, err)
-	}
-	got := hex.EncodeToString(h.Sum(nil))
 	if got != want {
 		return fmt.Errorf("checksum mismatch for %s: got %s, want %s", filepath.Base(path), got, want)
 	}
 	return nil
+}
+
+// fileSHA256 returns the lowercase hex sha256 digest of the file at path.
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("open %s: %w", path, err)
+	}
+	defer func() { _ = f.Close() }()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", fmt.Errorf("hash %s: %w", path, err)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // SwapBinary atomically replaces exe with incoming using a 3-step rename that

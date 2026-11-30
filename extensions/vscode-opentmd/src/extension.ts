@@ -1,255 +1,154 @@
 import * as vscode from 'vscode';
-import { DaemonClient, spawnDaemon } from './daemonClient';
+import { DaemonClient, daemonPort, spawnDaemon } from './daemonClient';
 import { registerLspView } from './lspView';
 import { registerMcpView } from './mcpView';
-
-class ChatViewProvider implements vscode.WebviewViewProvider {
-  public static readonly viewType = 'opentmd.chatView';
-  private sessionId?: string;
-  private view?: vscode.WebviewView;
-
-  constructor(private readonly ext: vscode.ExtensionContext) {
-    this.sessionId = ext.globalState.get<string>('sessionId');
-  }
-
-  resolveWebviewView(webviewView: vscode.WebviewView): void {
-    this.view = webviewView;
-    webviewView.webview.options = { enableScripts: true };
-    webviewView.webview.html = this.html(this.sessionId);
-
-    webviewView.webview.onDidReceiveMessage(async (msg) => {
-      if (msg.type === 'new_session') {
-        await this.newSession(webviewView);
-        return;
-      }
-      if (msg.type !== 'chat') return;
-
-      const port = vscode.workspace.getConfiguration('opentmd').get<number>('daemonPort', 13456);
-      const workDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      const client = new DaemonClient(port);
-
-      if (!(await client.health())) {
-        webviewView.webview.postMessage({ type: 'error', text: 'Daemon 未运行，请执行 OpenTMD: Start Daemon' });
-        return;
-      }
-
-      try {
-        const result = await client.chat(
-          msg.text,
-          async (event, data) => {
-            if (event === 'text' && data.content) {
-              webviewView.webview.postMessage({ type: 'delta', text: data.content });
-            }
-            if (event === 'tool_start' && data.status) {
-              webviewView.webview.postMessage({ type: 'status', text: data.status });
-            }
-            if (event === 'lsp_connect') {
-              const line = data.status === 'started'
-                ? `✓ LSP ${data.command} started (.${data.ext})`
-                : `× LSP ${data.command} failed (.${data.ext}): ${data.error ?? ''}`;
-              webviewView.webview.postMessage({ type: 'lsp', text: line });
-            }
-            if (event === 'permission_request') {
-              const approvalId = data.approval_id || data.request_id;
-              if (!approvalId) {
-                webviewView.webview.postMessage({ type: 'error', text: '权限请求缺少 approval_id' });
-                return;
-              }
-              const decision = await this.askPermission(data);
-              try {
-                await client.respondPermission(approvalId, decision);
-                webviewView.webview.postMessage({
-                  type: 'status',
-                  text: decision === 'deny' ? '已拒绝权限' : '已批准: ' + data.tool,
-                });
-              } catch (err) {
-                const message = err instanceof Error ? err.message : String(err);
-                webviewView.webview.postMessage({ type: 'error', text: '审批响应失败: ' + message });
-              }
-            }
-            if (event === 'error' && data.message) {
-              webviewView.webview.postMessage({ type: 'error', text: data.message });
-            }
-            if (event === 'done') {
-              webviewView.webview.postMessage({
-                type: 'done',
-                stopReason: data.stop_reason || 'complete',
-              });
-            }
-          },
-          { sessionId: this.sessionId, workDir },
-        );
-        if (result.sessionId) {
-          this.sessionId = result.sessionId;
-          await this.ext.globalState.update('sessionId', result.sessionId);
-          webviewView.webview.postMessage({ type: 'session', id: result.sessionId.slice(0, 8) });
-        }
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        webviewView.webview.postMessage({ type: 'error', text: message });
-      }
-    });
-  }
-
-  private async newSession(webviewView: vscode.WebviewView): Promise<void> {
-    const port = vscode.workspace.getConfiguration('opentmd').get<number>('daemonPort', 13456);
-    const client = new DaemonClient(port);
-    if (!(await client.health())) {
-      webviewView.webview.postMessage({ type: 'error', text: 'Daemon 未运行' });
-      return;
-    }
-    this.sessionId = await client.newSession();
-    await this.ext.globalState.update('sessionId', this.sessionId);
-    webviewView.webview.postMessage({ type: 'clear' });
-    webviewView.webview.postMessage({ type: 'session', id: this.sessionId.slice(0, 8) });
-  }
-
-  private async askPermission(data: Record<string, string>): Promise<'allow_once' | 'allow_session' | 'deny'> {
-    const tool = data.tool ?? 'tool';
-    const reason = data.reason ? `\n${data.reason}` : '';
-    const args = data.args ? `\n${data.args.slice(0, 200)}` : '';
-    const choice = await vscode.window.showWarningMessage(
-      `OpenTMD 请求权限: ${tool}${reason}${args}`,
-      { modal: true },
-      '允许一次',
-      '本会话允许',
-      '拒绝',
-    );
-    switch (choice) {
-      case '允许一次': return 'allow_once';
-      case '本会话允许': return 'allow_session';
-      default: return 'deny';
-    }
-  }
-
-  prefill(text: string): void {
-    this.view?.webview.postMessage({ type: 'prefill', text });
-  }
-
-  private html(sessionShort?: string): string {
-    const sid = sessionShort ? sessionShort.slice(0, 8) : '—';
-    return `<!DOCTYPE html>
-<html><head><meta charset="UTF-8"><style>
-body{font-family:var(--vscode-font-family);color:var(--vscode-foreground);background:var(--vscode-editor-background);margin:0;padding:8px;display:flex;flex-direction:column;height:100vh;box-sizing:border-box}
-.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:12px;color:var(--vscode-descriptionForeground)}
-.toolbar button{font-size:11px;padding:2px 8px}
-#log{flex:1;overflow:auto;white-space:pre-wrap;font-size:13px;line-height:1.5;margin-bottom:8px}
-#input{display:flex;gap:6px}
-textarea{flex:1;resize:none;height:64px;background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border);padding:6px}
-button{padding:6px 12px}
-.status{color:var(--vscode-descriptionForeground);font-size:12px;margin:4px 0}
-.lsp{color:var(--vscode-charts-green);font-size:12px;margin:2px 0}
-.lsp.err{color:var(--vscode-errorForeground)}
-.user{color:var(--vscode-textLink-foreground)}
-</style></head><body>
-<div class="toolbar">session: <span id="sid">${sid}</span> <button id="new">新会话</button></div>
-<div id="log"></div>
-<div id="lspLog"></div>
-<div class="status" id="status"></div>
-<div id="input"><textarea id="msg" placeholder="Ask OpenTMD…"></textarea><button id="send">Send</button></div>
-<script>
-const vscode = acquireVsCodeApi();
-const log = document.getElementById('log');
-const lspLog = document.getElementById('lspLog');
-const status = document.getElementById('status');
-const msg = document.getElementById('msg');
-const sid = document.getElementById('sid');
-function sendChat() {
-  const text = msg.value.trim();
-  if (!text) return;
-  log.innerHTML += '<div class="user">\\n> ' + text + '</div>\\n';
-  status.textContent = 'Thinking…';
-  vscode.postMessage({ type: 'chat', text });
-  msg.value = '';
-}
-document.getElementById('send').onclick = sendChat;
-document.getElementById('new').onclick = () => vscode.postMessage({ type: 'new_session' });
-msg.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }});
-window.addEventListener('message', e => {
-  const m = e.data;
-  if (m.type === 'delta') log.textContent += m.text;
-  if (m.type === 'status') status.textContent = m.text;
-  if (m.type === 'lsp') {
-    const div = document.createElement('div');
-    div.className = 'lsp' + (String(m.text).startsWith('×') ? ' err' : '');
-    div.textContent = m.text;
-    lspLog.appendChild(div);
-  }
-  if (m.type === 'error') { status.textContent = m.text; log.textContent += '\\n[error] ' + m.text; }
-  if (m.type === 'done') {
-    status.textContent = (m.stopReason && m.stopReason !== 'complete') ? ('结束: ' + m.stopReason) : '';
-  }
-  if (m.type === 'session') sid.textContent = m.id;
-  if (m.type === 'clear') { log.textContent = ''; lspLog.textContent = ''; }
-  if (m.type === 'prefill') { msg.value = m.text || ''; msg.focus(); }
-});
-</script></body></html>`;
-  }
-}
+import { ChatViewProvider } from './chatView';
 
 let chatProvider: ChatViewProvider | undefined;
 
+function codePrompt(instruction: string): string | undefined {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.selection.isEmpty) {
+    vscode.window.showWarningMessage('请先选中代码');
+    return undefined;
+  }
+  const doc = editor.document;
+  const sel = editor.selection;
+  const file = vscode.workspace.asRelativePath(doc.uri);
+  return `${instruction}\n\n文件: ${file} (行 ${sel.start.line + 1}-${sel.end.line + 1})\n\`\`\`${doc.languageId}\n${doc.getText(sel)}\n\`\`\``;
+}
+
+async function askAboutSelection(instruction: string, autoSend: boolean): Promise<void> {
+  const prompt = codePrompt(instruction);
+  if (!prompt) return;
+  await vscode.commands.executeCommand('opentmd.chatView.focus');
+  if (autoSend) await chatProvider?.send(prompt);
+  else chatProvider?.prefill(prompt);
+}
+
+function updateStatusBar(item: vscode.StatusBarItem, up: boolean, model?: string, busy = false): void {
+  if (busy) {
+    item.text = '$(sync~spin) OpenTMD';
+    item.tooltip = 'OpenTMD 正在处理…（点击打开聊天）';
+  } else if (up) {
+    item.text = '$(hubot) OpenTMD' + (model ? ` · ${model}` : '');
+    item.tooltip = 'OpenTMD daemon 运行中（点击打开聊天）';
+  } else {
+    item.text = '$(circle-slash) OpenTMD';
+    item.tooltip = 'OpenTMD daemon 未运行（点击启动）';
+  }
+  item.command = up || busy ? 'opentmd.openChat' : 'opentmd.startDaemon';
+}
+
 export function activate(context: vscode.ExtensionContext): void {
-  chatProvider = new ChatViewProvider(context);
+  const provider = new ChatViewProvider(context);
+  chatProvider = provider;
   registerLspView(context);
   registerMcpView(context);
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(ChatViewProvider.viewType, chatProvider),
-  );
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand('opentmd.openChat', () => {
-      vscode.commands.executeCommand('opentmd.chatView.focus');
+    vscode.window.registerWebviewViewProvider(ChatViewProvider.viewType, provider, {
+      webviewOptions: { retainContextWhenHidden: true },
     }),
   );
 
-  context.subscriptions.push(
-    vscode.commands.registerCommand('opentmd.startDaemon', async () => {
-      const cfg = vscode.workspace.getConfiguration('opentmd');
-      const port = cfg.get<number>('daemonPort', 13456);
-      const binary = cfg.get<string>('binaryPath', 'opentmd');
-      const workDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      const client = new DaemonClient(port);
-      if (await client.health()) {
-        vscode.window.showInformationMessage(`OpenTMD daemon 已在端口 ${port} 运行`);
-        return;
-      }
-      const ok = await spawnDaemon(binary, port, workDir);
-      if (ok) {
-        vscode.window.showInformationMessage(`OpenTMD daemon 已启动 (port ${port})`);
-      } else {
-        vscode.window.showErrorMessage('启动 daemon 失败，请确认 opentmd 在 PATH 中');
-      }
-    }),
-  );
+  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+  updateStatusBar(status, false);
+  status.show();
+  context.subscriptions.push(status);
+
+  let lastModel: string | undefined;
+  const poll = async (): Promise<void> => {
+    const client = new DaemonClient(daemonPort());
+    const up = await client.health();
+    if (up && !lastModel) {
+      try { lastModel = (await client.getConfig()).model; } catch { /* ignore */ }
+    }
+    if (!up) lastModel = undefined;
+    updateStatusBar(status, up, lastModel, provider.busy);
+  };
+  void poll();
+  const timer = setInterval(() => void poll(), 5000);
+  context.subscriptions.push({ dispose: () => clearInterval(timer) });
+
+  const reg = (id: string, fn: (...a: any[]) => unknown): void => {
+    context.subscriptions.push(vscode.commands.registerCommand(id, fn));
+  };
+
+  reg('opentmd.openChat', () => vscode.commands.executeCommand('opentmd.chatView.focus'));
+
+  reg('opentmd.startDaemon', async () => {
+    const cfg = vscode.workspace.getConfiguration('opentmd');
+    const port = cfg.get<number>('daemonPort', 13456);
+    const binary = cfg.get<string>('binaryPath', 'opentmd');
+    const workDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (await new DaemonClient(port).health()) {
+      vscode.window.showInformationMessage(`OpenTMD daemon 已在端口 ${port} 运行`);
+      return;
+    }
+    if (await spawnDaemon(binary, port, workDir)) {
+      vscode.window.showInformationMessage(`OpenTMD daemon 已启动 (port ${port})`);
+    } else {
+      vscode.window.showErrorMessage('启动 daemon 失败，请确认 opentmd 在 PATH 中或设置 opentmd.binaryPath');
+    }
+    void poll();
+  });
+
+  reg('opentmd.newConversation', async () => {
+    await vscode.commands.executeCommand('opentmd.chatView.focus');
+    await provider.newSession();
+  });
+  reg('opentmd.switchSession', () => provider.pickSession());
+  reg('opentmd.stop', () => provider.stop());
+
+  reg('opentmd.sendSelection', () => askAboutSelection('请解释这段代码：', false));
+  reg('opentmd.explainSelection', () => askAboutSelection('请解释这段代码的作用与关键逻辑：', true));
+  reg('opentmd.fixSelection', () => askAboutSelection('请找出这段代码中的 bug 并给出修复：', true));
+  reg('opentmd.refactorSelection', () => askAboutSelection('请重构这段代码，保持行为不变并提升可读性：', true));
+  reg('opentmd.testSelection', () => askAboutSelection('请为这段代码编写单元测试：', true));
+
+  reg('opentmd.askAboutFile', async (uri?: vscode.Uri) => {
+    const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+    if (!target) {
+      vscode.window.showWarningMessage('没有可用的文件');
+      return;
+    }
+    await vscode.commands.executeCommand('opentmd.chatView.focus');
+    provider.prefill(`请阅读并分析文件 ${vscode.workspace.asRelativePath(target)}：`);
+  });
+
+  reg('opentmd.fixDiagnostics', async () => {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) return;
+    const diags = vscode.languages.getDiagnostics(editor.document.uri)
+      .filter((d) => d.severity <= vscode.DiagnosticSeverity.Warning);
+    if (!diags.length) {
+      vscode.window.showInformationMessage('当前文件没有错误或警告');
+      return;
+    }
+    const list = diags.slice(0, 20)
+      .map((d) => `- 行 ${d.range.start.line + 1}: ${d.message}`)
+      .join('\n');
+    await vscode.commands.executeCommand('opentmd.chatView.focus');
+    await provider.send(
+      `请修复文件 ${vscode.workspace.asRelativePath(editor.document.uri)} 中的以下诊断问题：\n${list}`,
+    );
+  });
+
+  reg('opentmd.openWebUI', async () => {
+    const port = daemonPort();
+    if (!(await new DaemonClient(port).health())) {
+      vscode.window.showErrorMessage('Daemon 未运行，请执行 OpenTMD: Start Daemon');
+      return;
+    }
+    await vscode.env.openExternal(vscode.Uri.parse(`http://127.0.0.1:${port}/`));
+  });
+
+  reg('opentmd.openSettings', () =>
+    vscode.commands.executeCommand('workbench.action.openSettings', '@ext:opentmd.opentmd-vscode'));
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('opentmd.newConversation', async () => {
-      const port = vscode.workspace.getConfiguration('opentmd').get<number>('daemonPort', 13456);
-      const client = new DaemonClient(port);
-      if (!(await client.health())) {
-        vscode.window.showErrorMessage('Daemon 未运行');
-        return;
-      }
-      await client.newSession();
-      vscode.window.showInformationMessage('已创建新会话');
-    }),
-  );
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand('opentmd.sendSelection', async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor || editor.selection.isEmpty) {
-        vscode.window.showWarningMessage('请先选中代码');
-        return;
-      }
-      const text = editor.document.getText(editor.selection);
-      const lang = editor.document.languageId;
-      await vscode.commands.executeCommand('opentmd.chatView.focus');
-      // Prefill via command that posts to webview - use executeCommand workaround
-      vscode.commands.executeCommand('opentmd.openChat');
-      const prompt = `Explain this ${lang} code:\n\`\`\`${lang}\n${text}\n\`\`\``;
-      chatProvider?.prefill(prompt);
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('opentmd.daemonPort')) { lastModel = undefined; void poll(); }
     }),
   );
 }

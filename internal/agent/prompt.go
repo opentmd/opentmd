@@ -123,6 +123,9 @@ Tools:
 Guidelines:
 - Use grep/glob before editing when unsure where code lives.
 - Prefer edit_file for single-file changes; search_replace for bulk renames.
+- Read a file before editing it; edit_file needs a unique old_string (add context or set replace_all).
+- For large files, page with read_file offset/limit instead of reading the whole file.
+- Pass bash timeout_sec for slow builds/tests; use bash_start for servers and watchers.
 - Always verify with bash after edits when tests exist.
 - Keep responses concise; summarize what you changed.
 - Never fabricate file contents or command output.`

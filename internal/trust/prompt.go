@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/mattn/go-runewidth"
 	"golang.org/x/term"
 )
 
@@ -79,14 +80,20 @@ func renderPromptBox(workDir string, selected int) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
+// padLine fits s into exactly width terminal columns, truncating with "…"
+// on a rune boundary (so non-ASCII paths never split mid-character).
 func padLine(s string, width int) string {
-	if len(s) >= width {
-		if width <= 1 {
-			return s[:width]
-		}
-		return s[:width-1] + "…"
+	if width <= 0 {
+		return ""
 	}
-	return s + strings.Repeat(" ", width-len(s))
+	if runewidth.StringWidth(s) > width {
+		if width == 1 {
+			s = runewidth.Truncate(s, 1, "")
+		} else {
+			s = runewidth.Truncate(s, width-1, "") + "…"
+		}
+	}
+	return runewidth.FillRight(s, width)
 }
 
 func readKey(r *bufio.Reader) (string, error) {

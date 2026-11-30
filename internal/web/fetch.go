@@ -9,7 +9,9 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -24,6 +26,7 @@ var (
 	blockTagRe = regexp.MustCompile(`(?is)<script[^>]*>[\s\S]*?</script>`)
 	styleTagRe = regexp.MustCompile(`(?is)<style[^>]*>[\s\S]*?</style>`)
 	tagStripRe = regexp.MustCompile(`<[^>]+>`)
+	brTagRe    = regexp.MustCompile(`(?i)<br\s*/?>`)
 )
 
 func Fetch(ctx context.Context, rawURL string, maxChars int) (string, error) {
@@ -52,6 +55,7 @@ func Fetch(ctx context.Context, rawURL string, maxChars int) (string, error) {
 			return http.ErrUseLastResponse
 		},
 	}
+	guarded := guardedTransport()
 
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
@@ -67,6 +71,16 @@ func Fetch(ctx context.Context, rawURL string, maxChars int) (string, error) {
 			return "", err
 		}
 		req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; OpenTMD/web_fetch)")
+
+		// Direct connections re-check the IP actually dialed, closing the DNS
+		// rebinding gap between validateHost and connect. Proxied requests are
+		// resolved by the proxy, which may legitimately sit on a private network.
+		client.Transport = nil
+		if guarded != nil {
+			if proxy, _ := http.ProxyFromEnvironment(req); proxy == nil {
+				client.Transport = guarded
+			}
+		}
 
 		resp, err := client.Do(req)
 		if err != nil {
@@ -109,10 +123,10 @@ func Fetch(ctx context.Context, rawURL string, maxChars int) (string, error) {
 			text = htmlToText(text)
 		}
 
-		if len(text) > maxChars {
+		if utf8.RuneCountInString(text) > maxChars {
 			text = truncateRunes(text, maxChars) + "\n… (truncated)"
 		}
-		return fmt.Sprintf("Fetched %s (%d chars):\n\n%s", u, len(text), text), nil
+		return fmt.Sprintf("Fetched %s (%d chars):\n\n%s", u, utf8.RuneCountInString(text), text), nil
 	}
 }
 
@@ -140,6 +154,35 @@ func validateHost(ctx context.Context, u *url.URL) error {
 	return nil
 }
 
+// guardedTransport clones the default transport with a dialer that refuses
+// non-public addresses at connect time. It returns nil when the default
+// transport has been replaced (embedding programs and tests), in which case
+// that transport is used as-is.
+func guardedTransport() *http.Transport {
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil
+	}
+	t := base.Clone()
+	dialer := &net.Dialer{
+		Timeout: fetchConnect,
+		Control: func(_, address string, _ syscall.RawConn) error {
+			host, _, err := net.SplitHostPort(address)
+			if err != nil {
+				return fmt.Errorf("refusing to connect to %s: %w", address, err)
+			}
+			ip := net.ParseIP(host)
+			if ip == nil {
+				return fmt.Errorf("refusing to connect to unresolved address %s", address)
+			}
+			return checkIP(ip)
+		},
+	}
+	t.DialContext = dialer.DialContext
+	t.Proxy = nil
+	return t
+}
+
 func checkIP(ip net.IP) error {
 	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip.IsMulticast() || ip.IsUnspecified() {
@@ -159,16 +202,16 @@ func checkIP(ip net.IP) error {
 func htmlToText(html string) string {
 	html = blockTagRe.ReplaceAllString(html, "")
 	html = styleTagRe.ReplaceAllString(html, "")
-	html = strings.ReplaceAll(html, "<br>", "\n")
-	html = strings.ReplaceAll(html, "<br/>", "\n")
-	html = strings.ReplaceAll(html, "<br />", "\n")
+	html = brTagRe.ReplaceAllString(html, "\n")
 	html = strings.ReplaceAll(html, "</p>", "\n\n")
 	html = strings.ReplaceAll(html, "</div>", "\n")
 	html = tagStripRe.ReplaceAllString(html, "")
 	html = strings.ReplaceAll(html, "&nbsp;", " ")
-	html = strings.ReplaceAll(html, "&amp;", "&")
 	html = strings.ReplaceAll(html, "&lt;", "<")
 	html = strings.ReplaceAll(html, "&gt;", ">")
+	html = strings.ReplaceAll(html, "&quot;", `"`)
+	// &amp; last so "&amp;lt;" stays the literal text "&lt;".
+	html = strings.ReplaceAll(html, "&amp;", "&")
 	lines := strings.Split(html, "\n")
 	var out []string
 	for _, line := range lines {

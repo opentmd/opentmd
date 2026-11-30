@@ -59,7 +59,7 @@ func RunWizard(cfg *config.Config) error {
 
 	if preset.NeedAPIKey {
 		fmt.Println("  请输入 API Key（输入不可见）：")
-		key, err := readSecret()
+		key, err := readSecret(in)
 		if err != nil {
 			return err
 		}
@@ -148,7 +148,7 @@ func RunLogin(cfg *config.Config, providerName string) error {
 	if preset.NeedAPIKey {
 		fmt.Printf("Provider: %s\n", preset.Label)
 		fmt.Print("Enter API key: ")
-		key, err := readSecret()
+		key, err := readSecret(in)
 		if err != nil {
 			return err
 		}
@@ -190,7 +190,10 @@ func promptLine(in *bufio.Reader, prompt string) (string, error) {
 	return strings.TrimSpace(line), nil
 }
 
-func readSecret() (string, error) {
+// readSecret reads an API key without echo on a terminal. Otherwise it reads
+// the next line from in, the same buffered reader used for the other prompts,
+// so piped input is not lost to a second buffer.
+func readSecret(in *bufio.Reader) (string, error) {
 	fd := int(os.Stdin.Fd())
 	if term.IsTerminal(fd) {
 		b, err := term.ReadPassword(fd)
@@ -200,9 +203,9 @@ func readSecret() (string, error) {
 		fmt.Println()
 		return string(b), nil
 	}
-	scanner := bufio.NewScanner(os.Stdin)
-	if scanner.Scan() {
-		return scanner.Text(), nil
+	line, err := in.ReadString('\n')
+	if err != nil && err != io.EOF {
+		return "", err
 	}
-	return "", scanner.Err()
+	return strings.TrimRight(line, "\r\n"), nil
 }
