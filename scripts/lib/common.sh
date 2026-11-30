@@ -151,7 +151,11 @@ opentmd_require_go() {
   local cur want tc
   cur="${GOVERSION:-}"
   [ -n "$cur" ] || cur="$(go env GOVERSION 2>/dev/null || true)"
-  [ -n "$cur" ] || cur="$(go version 2>/dev/null | awk '{print $3}')"
+  [ -n "$cur" ] || cur="$(go version 2>/dev/null | awk '{print $3}' || true)"
+  if [ -z "$cur" ]; then
+    # 常见原因：go.mod 的 toolchain 需要下载但失败，把真实错误打印出来
+    go version >&2 || true
+  fi
   cur="$(opentmd_strip_v "$cur")"
   want="$(opentmd_go_min_version)"
 

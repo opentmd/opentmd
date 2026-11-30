@@ -39,8 +39,8 @@
 |---|---|---|
 | 分级审批、敏感路径、危险命令 | ✅ | ✅ |
 | allow/deny 规则（deny 优先） | ✅ | ✅ |
-| OS 级沙箱（文件系统/网络隔离） | ❌ 未发现 | ❌ |
-| 凭据外泄防护（bash 内） | ⚠️ 路径/命令分级 | ✅ `credential_bash_gate` |
+| OS 级沙箱（文件系统/网络隔离） | ⚠️ Linux bwrap，需 `[sandbox] enabled`；无 macOS/Windows | ❌ |
+| 凭据外泄防护（bash 内） | ✅ 来源×汇点启发式，强制审批（尽力而为） | ✅ `credential_bash_gate` |
 | 企业托管策略（强制配置、锁定模式） | ❌ | ❌ |
 | 审计日志 / 合规导出 | ⚠️ 会话事件日志 | ⚠️ |
 | 遥测（可选、脱敏） | ✅ | ✅ |
@@ -50,13 +50,13 @@
 | 能力 | OpenTMD | AtomCode |
 |---|---|---|
 | 项目指令文件 | ✅ `OPENTMD.md` 等 | ✅ |
-| `/init` 自动生成项目指令 | ❌ 未发现 | ✅ |
+| `/init` 自动生成项目指令 | ✅ 模板扫描（无模型增强） | ✅ |
 | 记忆分层（全局/项目/本机） | ✅ | ✅ |
-| 压缩、回退、分叉、恢复 | ✅ | ✅ |
-| 文件级检查点（任意点回滚） | ⚠️ `/rewind` 按轮 | ✅ |
-| Hooks | ✅ CC 协议 | ✅ |
+| 压缩（含自动）、回退、分叉、恢复 | ✅ 阈值 85% 自动压缩 | ✅ |
+| 文件级检查点（任意点回滚） | ⚠️ `/rewind` 按轮回退对话+文件（`filehistory`），无任意点预览 | ✅ |
+| Hooks | ✅ CC 协议，含 Stop/SubagentStop/PreCompact/Notification | ✅ |
 | Skills | ✅ | ✅ |
-| 自定义 agent / 命令 | ✅ agents；⚠️ 自定义斜杠命令 | ✅ |
+| 自定义 agent / 命令 | ✅ agents；✅ 自定义斜杠命令（`.opentmd/commands`，兼容 `.claude/commands`） | ✅ |
 | 插件包与 marketplace | ⚠️ 本地 `plugin.json`，无 marketplace | ✅ |
 | MCP（stdio/HTTP/SSE、OAuth） | ✅ 基础；OAuth 未发现 | ✅ |
 | 输出风格 / 状态栏自定义 | ❌ 未发现 | ⚠️ |

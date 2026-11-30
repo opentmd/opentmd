@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/opentmd/opentmd-cli/internal/agent"
 	"github.com/opentmd/opentmd-cli/internal/bookmark"
+	"github.com/opentmd/opentmd-cli/internal/command"
 	"github.com/opentmd/opentmd-cli/internal/config"
 	"github.com/opentmd/opentmd-cli/internal/daemon"
 	"github.com/opentmd/opentmd-cli/internal/filehistory"
@@ -66,6 +67,7 @@ type lspConnectMsg struct {
 
 type Model struct {
 	agent        *agent.Agent
+	customCmds   customCmdCache
 	program      *tea.Program
 	viewport     viewport.Model
 	input        textarea.Model
@@ -720,6 +722,7 @@ func (m *Model) handleSlash(input string) (tea.Model, tea.Cmd) {
 			"  /skills [name] [args]  列出 Skills；带名称则展开该 Skill 并发送",
 			"  /agents            列出自定义 Agents（task 工具 agent=<name> 调用）",
 			"  /rules [name]      列出已加载的 Rules；带名称显示全文",
+			"  /commands          列出自定义斜杠命令（.opentmd/commands/*.md，/<name> [参数] 展开并发送）",
 			"  /mcp               显示 MCP 服务器状态",
 			"  /mcp reload        重连 MCP",
 			"  /copy              复制最近 AI 回复（无回复时复制最后一条输出）",
@@ -1076,6 +1079,11 @@ func (m *Model) handleSlash(input string) (tea.Model, tea.Cmd) {
 		m.refreshViewport()
 		return m, nil
 
+	case "/commands":
+		m.appendSystem(m.commandsSummary())
+		m.refreshViewport()
+		return m, nil
+
 	case "/rules":
 		m.appendSystem(m.rulesSummary(parts[1:]))
 		m.refreshViewport()
@@ -1154,6 +1162,10 @@ func (m *Model) handleSlash(input string) (tea.Model, tea.Cmd) {
 		return m, m.runCompact(ctx, focus)
 
 	default:
+		if c, ok := command.Find(m.customCommands(), cmd); ok {
+			_, args := cutField(input)
+			return m, m.sendPrompt(c.Expand(args))
+		}
 		m.appendSystem("未知命令: " + cmd + "，输入 /help 查看帮助")
 		m.refreshViewport()
 		return m, nil

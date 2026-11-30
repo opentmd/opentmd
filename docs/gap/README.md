@@ -60,7 +60,7 @@ OpenTMD-Cli 是单二进制终端 AI 编码助手（Go），已具备 agent 循�
 
 | 阶段 | 内容 |
 |---|---|
-| M1 安全与基本盘 | SEC-01、CODE-04、SEC-02、CTX-04、EXT-03 |
+| M1 安全与基本盘（✅ 已完成） | SEC-01（仅 Linux）、CODE-04、SEC-02、CTX-04、EXT-03 |
 | M2 体验追平 | AGT-01/02/04、CTX-01/02/03、EXT-02/04、INT-01、UX-03 |
 | M3 生态与集成 | EXT-01、INT-02、INT-04、CODE-01/02/03、SEC-03/05、INT-06 |
 | M4 远期 | AGT-03/05/06、INT-03/05、UX-01/02/04、CTX-05、SEC-04 |

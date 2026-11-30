@@ -26,6 +26,7 @@ import (
 var (
 	promptFlag          string
 	promptFileFlag      string
+	outputFormatFlag    string
 	dirFlag             string
 	continueFlag        bool
 	verboseFlag         bool
@@ -67,6 +68,7 @@ func init() {
 	}
 	rootCmd.Flags().StringVarP(&promptFlag, "prompt", "p", "", "Run in prompt mode (non-interactive)")
 	rootCmd.Flags().StringVar(&promptFileFlag, "prompt-file", "", "Read prompt from file")
+	rootCmd.Flags().StringVar(&outputFormatFlag, "output-format", "text", "Headless output format: text | json | stream-json")
 	rootCmd.Flags().StringVarP(&dirFlag, "dir", "C", "", "Working directory")
 	rootCmd.Flags().BoolVarP(&continueFlag, "continue", "c", false, "Continue the most recent session")
 	rootCmd.Flags().BoolVarP(&verboseFlag, "verbose", "v", false, "Verbose output (tool calls to stderr)")
@@ -162,6 +164,9 @@ func applyOverrides(cfg *config.Config) {
 }
 
 func runPromptMode(cfg *config.Config, sess *session.Store, prompt string, opts agent.Options, trustOpts trust.Options) error {
+	if !validOutputFormat(outputFormatFlag) {
+		return fmt.Errorf("invalid --output-format %q (want text, json or stream-json)", outputFormatFlag)
+	}
 	if cfg.NeedsWizard() {
 		return fmt.Errorf("provider not configured; run: %s login", cliname.Current())
 	}
@@ -181,6 +186,14 @@ func runPromptMode(cfg *config.Config, sess *session.Store, prompt string, opts 
 		printPromptBanner(cfg, opts.WorkDir, os.Stderr)
 	}
 
+	if outputFormatFlag != outputText {
+		return runHeadless(ctx, ag, func() string {
+			if cur := ag.Session().Current(); cur != nil {
+				return cur.ID
+			}
+			return ""
+		}, prompt, outputFormatFlag, os.Stdout)
+	}
 	_, err = ag.ChatToWriter(ctx, prompt, os.Stdout)
 	if err != nil && err != context.Canceled {
 		return err

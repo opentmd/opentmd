@@ -18,6 +18,7 @@ import (
 	"github.com/opentmd/opentmd-cli/internal/lsp"
 	"github.com/opentmd/opentmd-cli/internal/mcp"
 	"github.com/opentmd/opentmd-cli/internal/memory"
+	"github.com/opentmd/opentmd-cli/internal/mention"
 	"github.com/opentmd/opentmd-cli/internal/pathutil"
 	"github.com/opentmd/opentmd-cli/internal/permission"
 	"github.com/opentmd/opentmd-cli/internal/project"
@@ -207,7 +208,19 @@ func (a *Agent) ChatTurn(ctx context.Context, userInput string, onChunk StreamHa
 
 	history := a.session.ProviderMessages()
 	messages := append([]llm.Message{}, history...)
-	messages = append(messages, llm.Message{Role: llm.RoleUser, Content: userInput})
+	modelInput := userInput
+	if ex := mention.Expand(a.WorkDir(), userInput); len(ex.Included) > 0 || len(ex.Skipped) > 0 {
+		modelInput = ex.Text
+		if onStatus != nil {
+			if len(ex.Included) > 0 {
+				onStatus("▸ 已引用: " + strings.Join(ex.Included, ", "))
+			}
+			if len(ex.Skipped) > 0 {
+				onStatus("▸ 未引用: " + strings.Join(ex.Skipped, "; "))
+			}
+		}
+	}
+	messages = append(messages, llm.Message{Role: llm.RoleUser, Content: modelInput})
 
 	a.beginSteer()
 	defer a.endSteer()
@@ -294,7 +307,7 @@ func (a *Agent) runLoop(ctx context.Context, messages []llm.Message, onChunk Str
 		}
 		return TurnResult{Content: resp.Content, StopReason: StopReasonComplete, Steered: steered}
 	}
-	err := fmt.Errorf("agent exceeded max iterations (%d)", budget.limit())
+	err := fmt.Errorf("agent exceeded max iterations (%d)；可在 config.toml 的 [agent] max_iterations 调大（0 = 不限），或设置 OPENTMD_TURN_MAX_ROUNDS", budget.limit())
 	return TurnResult{StopReason: StopReasonMaxIterations, Err: err, Steered: steered}
 }
 

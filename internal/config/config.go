@@ -315,6 +315,9 @@ func Load() (*Config, error) {
 	if t := cfg.Agent.AutoCompactThreshold; t <= 0 || t > 1 {
 		cfg.Agent.AutoCompactThreshold = 0.85
 	}
+	if m := cfg.Sandbox.Mode; m != "" && m != "workspace-write" && m != "read-only" {
+		cfg.Sandbox.Mode = "workspace-write"
+	}
 	cfg.LSP.Normalize()
 	ApplyProxy(cfg)
 	return cfg, nil

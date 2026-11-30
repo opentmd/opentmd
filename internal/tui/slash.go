@@ -41,22 +41,19 @@ var slashCommands = []slashEntry{
 	{Name: "/model", Desc: "切换 provider / model"},
 	{Name: "/provider", Desc: "Provider 管理向导"},
 	{Name: "/login", Desc: "配置 Provider 与 API Key"},
-	{Name: "/cd", Args: "<dir|书签> pin unpin list", Desc: "切换工作目录 / 目录书签"},
+	{Name: "/cd", Args: "<dir|书签>|pin|unpin|list", Desc: "切换工作目录 / 目录书签"},
 	{Name: "/reload", Desc: "重载 config.toml"},
 	{Name: "/lsp", Desc: "LSP 语言服务器状态"},
 	{Name: "/skills", Args: "[name] [args]", Desc: "列出 / 执行 Skill"},
 	{Name: "/agents", Desc: "列出自定义 Agents"},
 	{Name: "/rules", Args: "[name]", Desc: "列出 / 查看 Rules"},
-	{Name: "/mcp", Desc: "MCP 服务器状态"},
-	{Name: "/mcp", Args: "reload", Desc: "重连 MCP 服务器"},
+	{Name: "/commands", Desc: "列出自定义斜杠命令"},
+	{Name: "/mcp", Args: "[reload]", Desc: "MCP 服务器状态 / 重连"},
 	{Name: "/copy", Args: "all", Desc: "复制输出到剪贴板"},
 	{Name: "/export", Args: "[file]", Desc: "导出会话到文件"},
 	{Name: "/mouse", Args: "[on|off]", Desc: "切换选择模式（默认，右键/拖拽复制粘贴）/滚轮模式"},
-	{Name: "/remember", Args: "<text>", Desc: "记忆一条全局事实"},
-	{Name: "/remember", Args: "project <text>", Desc: "记忆一条项目事实"},
-	{Name: "/remember", Args: "local <text>", Desc: "记忆一条本机事实（不提交）"},
-	{Name: "/forget", Args: "<keyword>", Desc: "删除匹配的记忆"},
-	{Name: "/forget", Args: "local <keyword>", Desc: "删除本机记忆中匹配项"},
+	{Name: "/remember", Args: "[project|local] <text>", Desc: "记忆一条事实（全局 / 项目 / 本机）"},
+	{Name: "/forget", Args: "[local] <keyword>", Desc: "删除匹配的记忆"},
 	{Name: "/memory", Desc: "查看所有记忆"},
 	{Name: "/diff", Args: "[staged|ref]", Desc: "查看 git 改动"},
 	{Name: "/review", Args: "[staged|ref]", Desc: "审查当前改动"},
@@ -73,14 +70,11 @@ var slashCommands = []slashEntry{
 	{Name: "/quality", Args: "[status]", Desc: "运行质量检查（build/vet/test）"},
 	{Name: "/todo", Desc: "查看任务清单"},
 	{Name: "/stop", Desc: "停止 /goal 或 /loop"},
-	{Name: "/new", Desc: "同 /session，开始新会话"},
-	{Name: "/usage", Desc: "同 /cost"},
 	{Name: "/compact", Args: "[focus]", Desc: "压缩对话历史"},
 	{Name: "/init", Args: "[--force]", Desc: "生成 OPENTMD.md 项目指令草稿"},
 	{Name: "/whoami", Desc: "显示当前身份与配置摘要"},
 	{Name: "/mode", Args: "[plan|ask|edits|auto]", Desc: "查看 / 切换工作模式"},
 	{Name: "/theme", Args: "[dark|light]", Desc: "切换界面主题"},
-	{Name: "/transcript", Args: "[file]", Desc: "导出完整会话记录"},
 	{Name: "/raw", Desc: "查看当前会话原始消息"},
 	{Name: "/read", Args: "<path>", Desc: "在对话中显示文件内容"},
 	{Name: "/view", Args: "[path]", Desc: "浏览文档 / 查看文件"},
@@ -93,8 +87,6 @@ var slashCommands = []slashEntry{
 	{Name: "/welcome", Desc: "显示欢迎信息"},
 	{Name: "/onboarding", Desc: "环境检查清单"},
 	{Name: "/language", Args: "[zh|en|auto]", Desc: "设置回复语言"},
-	{Name: "/reasoning", Args: "[low|medium|high|off]", Desc: "同 /effort"},
-	{Name: "/autonomy", Args: "[on|off]", Desc: "同 /auto-run"},
 	{Name: "/worktree", Args: "[list|add|remove|prune]", Desc: "git worktree 管理"},
 	{Name: "/upgrade", Args: "[check]", Desc: "检查 / 安装新版本"},
 	{Name: "/logout", Desc: "清除已保存的 API Key"},
@@ -109,20 +101,10 @@ var slashCommands = []slashEntry{
 	{Name: "/plugin", Args: "[list|show|install|remove]", Desc: "插件管理"},
 	{Name: "/webui", Args: "[port|off]", Desc: "启动内置 HTTP/Web UI"},
 	{Name: "/browser", Args: "[url|path]", Desc: "在浏览器中打开"},
-	{Name: "/save", Args: "[file]", Desc: "导出会话为 Markdown"},
-	{Name: "/setup", Desc: "首次使用检查清单（同 /onboarding）"},
-	{Name: "/auto", Desc: "同 /auto-run"},
-	{Name: "/name", Args: "<title>", Desc: "同 /rename"},
-	{Name: "/background", Desc: "同 /bg"},
-	{Name: "/look", Args: "<session-id|序号>", Desc: "切换到指定会话（隐藏命令）"},
 	{Name: "/findings", Desc: "列出 report_finding 收集的审查发现"},
 	{Name: "/recall", Args: "<关键词>", Desc: "在历史会话中检索"},
 	{Name: "/architecture", Args: "[depth]", Desc: "仓库结构概览（语言、清单、入口）"},
-	{Name: "/cd", Args: "pin|unpin|list", Desc: "目录书签管理"},
-	{Name: "/app", Args: "[port|off]", Desc: "同 /webui，启动内置 Web UI"},
-	{Name: "/sync", Desc: "同 /reload，重新加载配置"},
 	{Name: "/quit", Desc: "退出程序"},
-	{Name: "/exit", Desc: "同 /quit"},
 }
 
 // slashAliases maps atomcode-style command names onto existing handlers.
@@ -223,7 +205,20 @@ func (m *Model) slashMenuVisible() bool {
 }
 
 func (m *Model) filteredSlashCommands() []slashEntry {
-	return filterSlashCommands(m.slashQuery())
+	items := filterSlashCommands(m.slashQuery())
+	query := strings.TrimSpace(m.slashQuery())
+	for _, c := range m.customCommands() {
+		name := "/" + c.Name
+		if query != "" && query != "/" && !strings.HasPrefix(name, query) {
+			continue
+		}
+		desc := c.Description
+		if desc == "" {
+			desc = "自定义命令"
+		}
+		items = append(items, slashEntry{Name: name, Args: c.ArgumentHint, Desc: desc})
+	}
+	return items
 }
 
 func (m *Model) slashMenuLineCount() int {

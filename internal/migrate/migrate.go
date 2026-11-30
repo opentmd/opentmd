@@ -9,6 +9,7 @@
 //	skills:       {.claude,.cursor,.codex,.atomcode,.opentmd}/skills/*
 //	agents:       {.claude,.atomcode}/agents/*.md
 //	rules:        {.claude,.cursor}/rules/*.md
+//	commands:     .claude/commands/*.md
 //	mcp:          .mcp.json, .claude/mcp.json, .cursor/mcp.json
 package migrate
 
@@ -29,6 +30,7 @@ const (
 	KindSkill        Kind = "skill"
 	KindAgent        Kind = "agent"
 	KindRule         Kind = "rule"
+	KindCommand      Kind = "command"
 	KindMCP          Kind = "mcp"
 )
 
@@ -70,6 +72,10 @@ var agentRoots = []struct{ dir, origin string }{
 var ruleRoots = []struct{ dir, origin string }{
 	{".claude/rules", "claude"},
 	{".cursor/rules", "cursor"},
+}
+
+var commandRoots = []struct{ dir, origin string }{
+	{".claude/commands", "claude"},
 }
 
 var mcpFiles = []struct{ file, origin string }{
@@ -129,6 +135,13 @@ func Scan(workDir string) []Asset {
 			name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 			add(Asset{Kind: KindRule, Name: name, Source: path, Origin: root.origin,
 				Dest: filepath.Join(workDir, ".opentmd", "rules", name+".md")})
+		}
+	}
+	for _, root := range commandRoots {
+		for _, path := range markdownFiles(filepath.Join(workDir, root.dir)) {
+			name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+			add(Asset{Kind: KindCommand, Name: name, Source: path, Origin: root.origin,
+				Dest: filepath.Join(workDir, ".opentmd", "commands", name+".md")})
 		}
 	}
 	for _, f := range mcpFiles {
@@ -203,6 +216,12 @@ func importOne(workDir string, a Asset) error {
 		return copyFile(a.Source, filepath.Join(workDir, ".opentmd", "agents", a.Name+".md"))
 	case KindRule:
 		return copyFile(a.Source, filepath.Join(workDir, ".opentmd", "rules", a.Name+".md"))
+	case KindCommand:
+		dest := filepath.Join(workDir, ".opentmd", "commands", a.Name+".md")
+		if _, err := os.Stat(dest); err == nil {
+			return fmt.Errorf("command %q already exists", a.Name)
+		}
+		return copyFile(a.Source, dest)
 	case KindMCP:
 		return mergeMCP(workDir, a.Source)
 	default:

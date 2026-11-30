@@ -39,8 +39,8 @@
 |---|---|---|
 | 分级审批、敏感路径、危险命令 | ✅ | ✅ |
 | allow/deny 规则（deny 优先） | ✅ | ✅ |
-| OS 级沙箱（文件系统/网络隔离） | ❌ 未发现 | ✅ |
-| 凭据外泄防护（bash 内） | ⚠️ 路径/命令分级 | ✅ |
+| OS 级沙箱（文件系统/网络隔离） | ⚠️ Linux bwrap，需 `[sandbox] enabled`；无 macOS/Windows | ✅ |
+| 凭据外泄防护（bash 内） | ✅ 来源×汇点启发式，强制审批（尽力而为） | ✅ |
 | 企业托管策略（强制配置、锁定模式） | ❌ | ✅ managed settings |
 | 审计日志 / 合规导出 | ⚠️ 会话事件日志 | ✅ OTel |
 | 遥测（可选、脱敏） | ✅ | ✅ |
@@ -50,13 +50,13 @@
 | 能力 | OpenTMD | Claude Code |
 |---|---|---|
 | 项目指令文件 | ✅ `OPENTMD.md` 等 | ✅ `CLAUDE.md` |
-| `/init` 自动生成项目指令 | ❌ 未发现 | ✅ |
+| `/init` 自动生成项目指令 | ✅ 模板扫描（无模型增强） | ✅ |
 | 记忆分层（全局/项目/本机） | ✅ | ✅ |
-| 压缩、回退、分叉、恢复 | ✅ | ✅ checkpoint |
-| 文件级检查点（任意点回滚） | ⚠️ `/rewind` 按轮 | ✅ |
-| Hooks | ✅ CC 协议 | ✅ |
+| 压缩（含自动）、回退、分叉、恢复 | ✅ 阈值 85% 自动压缩 | ✅ checkpoint |
+| 文件级检查点（任意点回滚） | ⚠️ `/rewind` 按轮回退对话+文件（`filehistory`），无任意点预览 | ✅ |
+| Hooks | ✅ CC 协议，含 Stop/SubagentStop/PreCompact/Notification | ✅ |
 | Skills | ✅ | ✅ |
-| 自定义 agent / 命令 | ✅ agents；⚠️ 自定义斜杠命令 | ✅ |
+| 自定义 agent / 命令 | ✅ agents；✅ 自定义斜杠命令（`.opentmd/commands`，兼容 `.claude/commands`） | ✅ |
 | 插件包与 marketplace | ⚠️ 本地 `plugin.json`，无 marketplace | ✅ |
 | MCP（stdio/HTTP/SSE、OAuth） | ✅ 基础；OAuth 未发现 | ✅ |
 | 输出风格 / 状态栏自定义 | ❌ 未发现 | ✅ |
@@ -97,7 +97,7 @@
 | 代码理解 | ✅ 超出 | `internal/graph`、`lsp`、`semantic` | 引用/调用链/影响面工具 |
 | 子 agent | ⚠️ 部分 | `internal/agent/subagent.go` | 单层、只读；`/team` 可并行实现，但无角色分工 |
 | 模型层 | ❌ 差距大 | `internal/provider`、`deepseek` | 默认 DeepSeek/OpenAI 兼容，无 Claude 原生 prompt caching 调优、extended thinking |
-| OS 级沙箱 | ❌ 缺失 | — | 仅权限审批，命令执行无系统级隔离 |
+| OS 级沙箱 | ⚠️ 部分 | `internal/shell/sandbox.go` | Linux bubblewrap，默认关；macOS/Windows 未实现，不可用时失败关闭 |
 | 调试（DAP） | ❌ 未接线 | `internal/dap` | 仅有客户端，未注册 `debug` 工具 |
 | 生态与集成 | ❌ 差距大 | — | 无官方 marketplace、JetBrains、GitHub Actions/PR 集成、企业托管策略 |
 | 成熟度 | ⚠️ 早期 | `VERSION` | 版本 0.x，缺少大规模真实使用验证；TUI 细节（图片粘贴、vim 模式等）待打磨 |
@@ -107,7 +107,7 @@
 | 优先级 | 项 | 建议 |
 |---|---|---|
 | P1 | 子 agent 可写与角色分工 | 先在 worktree 隔离下放开写权限，再做 team 定义 |
-| P1 | OS 级沙箱 | Linux 优先（bubblewrap/landlock），默认仅对 `bash` 生效，需新增权限与 plan 模式文档 |
+| P1 | 沙箱跨平台 | Linux 已落地；补 macOS seatbelt，评估默认开启与 plan 模式文档 |
 | P2 | DAP 接线 | 注册 `debug` 工具，需审批、plan 下禁用 |
 | P2 | `/quality waive` | 规则豁免与证据留痕 |
 | P3 | CI/PR 集成 | 提供 headless `-p` 的 GitHub Actions 模板 |

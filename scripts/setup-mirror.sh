@@ -22,7 +22,7 @@ opentmd_trap_errors
 source "${SCRIPT_DIR}/mirror-env.sh"
 
 GOPROXY_VALUE="${GOPROXY:-${OPENTMD_GOPROXY_DEFAULT}}"
-GOSUMDB_VALUE="${GOSUMDB_VALUE:-off}"
+GOSUMDB_VALUE="${GOSUMDB_VALUE:-sum.golang.google.cn}"
 NPM_REGISTRY_VALUE="${NPM_REGISTRY_VALUE:-${OPENTMD_NPM_REGISTRY_DEFAULT}}"
 
 DO_SHOW=0
@@ -43,7 +43,7 @@ Options:
 
 Environment:
   GOPROXY           自定义 Go 代理（default: goproxy.cn → goproxy.io → direct）
-  GOSUMDB_VALUE     GOSUMDB 取值（default: off）
+  GOSUMDB_VALUE     GOSUMDB 取值（default: sum.golang.google.cn）
   NPM_REGISTRY      自定义 npm registry（default: registry.npmmirror.com）
 EOF
 }
@@ -129,5 +129,4 @@ if [ "$DO_DRY" = "1" ]; then
 fi
 
 show_config
-printf '\n提示: 若 sumdb 可访问，可执行 go env -w GOSUMDB=sum.golang.google.cn\n' >&2
 printf '单次构建（不写全局）: ./scripts/build.sh --all\n' >&2

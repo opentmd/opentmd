@@ -21,12 +21,13 @@ fi
 # Go module proxy：goproxy.cn 优先，失败回退 goproxy.io，最后直连
 export GOPROXY="${GOPROXY:-${OPENTMD_GOPROXY_DEFAULT}}"
 
-# 校验库（sum.golang.org）在国内常超时，默认关闭校验。
+# 校验库：sum.golang.org 在国内常超时，改用 Google 官方的国内镜像 sum.golang.google.cn。
+# 不要设为 off：go.mod 声明的 toolchain 需要下载时，GOSUMDB=off 会使下载失败并让构建静默退出。
 # 显式设置 OPENTMD_KEEP_GOSUMDB=1 可保留调用方已有的 GOSUMDB。
 if [ "${OPENTMD_KEEP_GOSUMDB:-0}" = "1" ]; then
   :
 else
-  export GOSUMDB=off
+  export GOSUMDB="${OPENTMD_GOSUMDB:-sum.golang.google.cn}"
 fi
 
 # npm（VS Code 扩展构建）

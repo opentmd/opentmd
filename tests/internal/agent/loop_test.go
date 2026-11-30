@@ -831,3 +831,32 @@ func TestAutoCompactSummarizerFailureDoesNotFailTurn(t *testing.T) {
 		t.Fatal("first user message must be preserved")
 	}
 }
+
+func TestMentionExpandsForModelButSessionKeepsOriginal(t *testing.T) {
+	prov := &turnProvider{steps: []turnStep{replyStep("ok")}}
+	a, dir := newLoopAgent(t, prov)
+	mustWrite(t, filepath.Join(dir, "notes.txt"), "needle-content")
+
+	var statuses []string
+	if _, err := a.ChatTurn(context.Background(), "summarize @notes.txt", nil, func(s string) { statuses = append(statuses, s) }); err != nil {
+		t.Fatal(err)
+	}
+	reqs := prov.requests()
+	got := false
+	if len(reqs) == 1 {
+		for _, m := range reqs[0].Messages {
+			got = got || (m.Role == llm.RoleUser && strings.Contains(m.Content, "needle-content"))
+		}
+	}
+	if !got {
+		t.Fatal("model did not receive file content")
+	}
+	for _, m := range a.session.ProviderMessages() {
+		if m.Role == llm.RoleUser && strings.Contains(m.Content, "needle-content") {
+			t.Fatal("session must store the original prompt, not the expansion")
+		}
+	}
+	if len(statuses) == 0 || !strings.Contains(statuses[0], "notes.txt") {
+		t.Fatalf("statuses = %v", statuses)
+	}
+}

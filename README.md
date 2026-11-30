@@ -91,15 +91,18 @@ npm uninstall -g @opentmd/cli   # npm 用户
 | 模块 | 说明 |
 |------|------|
 | **MCP** | `~/.opentmd/mcp.json`；`opentmd mcp list/add/show` |
+| **自定义命令** | `.opentmd/commands/*.md`（兼容 `.claude/commands`），`/<name> [参数]`；`/commands` 列表 |
+| **`@` 引用** | 提示中 `@path` 内联展开工作区内文件/目录（拒绝敏感与越界路径） |
 | **Skills** | `~/.opentmd/skills/*/SKILL.md`、`.opentmd/skills/`（兼容 `.claude/skills/`）；`/skills` |
 | **Agents** | `.opentmd/agents/<name>.md`、`~/.opentmd/agents/`（兼容 `.claude/agents/`）自定义子 Agent；`/agents` |
 | **Rules** | `.opentmd/rules/**/*.md`、`~/.opentmd/rules/`（兼容 `.claude/rules/`）每轮注入的规则，支持 `paths:`；`/rules` |
-| **Hooks** | `~/.opentmd/hooks.json` |
+| **Hooks** | `~/.opentmd/hooks.json`；事件 `PreToolUse` `PostToolUse` `UserPromptSubmit` `SessionStart` `Stop` `SubagentStop` `PreCompact` `Notification` |
 | **Memory** | 全局 / 项目 / 本机（`.opentmd/local`，gitignored）三层 `memory.md`；`/remember` `/forget` `/memory` |
 | **会话存储** | 追加式 `<id>.events` 事件日志 + 原子 `<id>.index` 提交点；旧 JSON 自动迁移 |
-| **Compaction** | `/compact` LLM 摘要压缩旧对话 |
+| **Compaction** | `/compact` LLM 摘要压缩旧对话；达到上下文窗口 85% 时回合开始前自动压缩（`agent.auto_compact*`） |
 | **回合内核** | 显式 `StopReason` 终态；只读工具并行执行；运行中输入会 steer 进当前回合 |
-| **权限审批** | TUI 中 `y` / `a` / `n` |
+| **权限审批** | TUI 中 `y` / `a` / `n`；bash 凭据外泄命令始终需审批 |
+| **沙箱** | `[sandbox] enabled = true` 让 agent 的 bash 经 bubblewrap 运行（仅 Linux；不可用时失败关闭） |
 | **Daemon / WebUI** | `opentmd daemon`；HTTP/SSE API；`/webui` 启动内置浏览器工作台（聊天 + 审批弹窗） |
 | **Plugins** | `plugin.json` 插件包（skills / agents / rules），`/plugin install <path>` |
 | **Specs** | 固定文档注入系统提示（`.opentmd/specs`），`/spec pin <path>` |

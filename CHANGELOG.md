@@ -10,6 +10,10 @@
 
 ### Added
 
+- headless `-p` 新增 `--output-format text|json|stream-json`：`json` 输出单个 result 对象（result/stop_reason/session_id/错误），`stream-json` 输出 NDJSON 事件流（text/status/result）；出错时仍输出 result 并以非零码退出。
+
+- 自定义斜杠命令：`.opentmd/commands/**/*.md`（兼容 `.claude/commands`、`~/.opentmd/commands`），支持 `$ARGUMENTS`/`$1..$9`、`description`/`argument-hint`；出现在斜杠菜单，`/commands` 列表，`/import` 迁移 `.claude/commands`
+- `@file` / `@dir` 引用：提示中的 `@路径` 在发给模型前内联展开（仅工作区内；拒绝敏感路径、符号链接逃逸、二进制；有大小上限），会话仅保存原提示；`@url` 暂未支持
 - 沙箱：可选 `[sandbox]` 配置（`enabled`/`mode=workspace-write|read-only`/`network`/`extra_writable`），启用后 agent 发起的 `bash`/`run_shell`/`bash_start` 经 bubblewrap 运行（只读根、可写工作区、`/tmp` tmpfs、默认断网、屏蔽 `~/.ssh` `~/.aws` `~/.gnupg` `~/.kube`）；后端不可用时失败关闭并给出提示；用户 TUI `!` 命令不受影响；仅 Linux，macOS/Windows 暂未实现
 - 权限：bash 凭据外泄闸——同一命令同时出现凭据来源（`~/.ssh`、`~/.aws`、`.env`、`id_rsa`、`$*TOKEN/SECRET/PASSWORD*`、`env`/`printenv`）与网络汇点（`curl`/`wget`/`nc`/`scp`/`ssh`/`git push`/`/dev/tcp`/python requests）时升级为 `RequireApprovalAlways`，会话授权不可绕过；词法启发式，尽力而为
 - 自动压缩：`[agent] auto_compact`（默认开）与 `auto_compact_threshold`（默认 0.85）；回合开始前若会话估算 token 达到已知模型窗口的阈值则自动 `/compact`，并通过状态行提示；失败/无收益不影响回合且在历史增长 6 条前不重试；未知模型不触发；`PreCompact` hook 以 `trigger=auto` 触发

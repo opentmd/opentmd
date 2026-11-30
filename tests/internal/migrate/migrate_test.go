@@ -70,3 +70,21 @@ func TestImportCopies(t *testing.T) {
 		t.Fatal("expected error for existing OPENTMD.md")
 	}
 }
+
+func TestImportClaudeCommands(t *testing.T) {
+	work := t.TempDir()
+	write(t, filepath.Join(work, ".claude", "commands", "review.md"), "review $ARGUMENTS")
+	assets := Scan(work)
+	if len(assets) != 1 || assets[0].Kind != KindCommand {
+		t.Fatalf("assets = %+v", assets)
+	}
+	if _, err := Import(work, assets); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(work, ".opentmd", "commands", "review.md")); err != nil {
+		t.Fatalf("command not imported: %v", err)
+	}
+	if _, err := Import(work, assets); err == nil {
+		t.Fatal("second import must not overwrite")
+	}
+}

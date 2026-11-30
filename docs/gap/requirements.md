@@ -3,14 +3,15 @@
 > 返回 [总览](README.md)
 
 优先级：**P0** 影响可用性/安全，必须先做；**P1** 明显差距，下一阶段；**P2** 增强；**P3** 远期/视需求。
+带 ✅ 的 ID 已落地（M1 全部完成；M2 已完成 CTX-02、CTX-03（`@url` 未做），见 [tasks](../tasks/README.md)；SEC-01 仅 Linux，CODE-04 仅模板模式）。
 每条需求需遵守仓库约定：代码 + 测试（放 `tests/`）+ 文档同步；涉及权限变更须同步 permission/hooks 文档与 plan 模式清单。
 
 ## 安全与治理
 
 | ID | 需求 | 优先级 | 验收标准 |
 |---|---|---|---|
-| SEC-01 | **OS 级沙箱**：`bash`/`run_shell` 可选在受限环境运行（Linux 优先 bubblewrap/landlock，macOS seatbelt），限制写入到工作区与临时目录，可选断网 | P0 | 配置 `[sandbox] enabled`；沙箱内写工作区外失败；沙箱不可用时给出明确降级提示而非静默放行；有单测（不依赖网络） |
-| SEC-02 | **bash 凭据外泄闸**：识别命令中读取 `~/.ssh`、`.env`、`$TOKEN` 等并外发（`curl`、`nc`）的组合，强制审批 | P1 | 命中用例强制 `RequireApprovalAlways`；会话授权不可绕过 |
+| SEC-01 ✅ | **OS 级沙箱**：`bash`/`run_shell` 可选在受限环境运行（Linux 优先 bubblewrap/landlock，macOS seatbelt），限制写入到工作区与临时目录，可选断网 | P0 | 配置 `[sandbox] enabled`；沙箱内写工作区外失败；沙箱不可用时给出明确降级提示而非静默放行；有单测（不依赖网络） |
+| SEC-02 ✅ | **bash 凭据外泄闸**：识别命令中读取 `~/.ssh`、`.env`、`$TOKEN` 等并外发（`curl`、`nc`）的组合，强制审批 | P1 | 命中用例强制 `RequireApprovalAlways`；会话授权不可绕过 |
 | SEC-03 | **企业托管策略**：系统级 `managed-settings`（如 `/etc/opentmd/`）可强制 deny 规则、禁用 `-y`、锁定 provider/MCP 白名单，优先级高于用户配置 | P1 | 托管配置不可被用户/项目配置覆盖；`/status` 显示策略来源 |
 | SEC-04 | **审计与 OTel**：可选导出工具调用/审批的结构化日志（OTLP 或 NDJSON），默认关，脱敏 | P2 | 沿用现有 telemetry 的脱敏与默认关闭约束 |
 | SEC-05 | MCP 服务白名单与项目级 `.mcp.json` 首次使用确认 | P1 | 未确认的项目 MCP 不启动，需用户批准 |
@@ -33,16 +34,16 @@
 | CODE-01 | **代码库语义索引**：可选本地 embedding 索引与 `semantic_search` 工具，增量更新，默认关闭 | P2 | 索引落 `.opentmd/`，可忽略；离线可用；规模上限与耗时有指标 |
 | CODE-02 | **代码图多语言化**：基于 tree-sitter（已有 `semantic`）扩展 TS/Python/Java 的符号与调用边；缓解名称级冲突 | P2 | 至少 TS 与 Python 通过 golden 测试；`cacheVersion` 升级 |
 | CODE-03 | **DAP 接线**：注册 `debug` 工具，需审批、plan 下禁用 | P2 | 见 roadmap；补 user-guide |
-| CODE-04 | **`/init`**：扫描仓库生成 `OPENTMD.md` 草稿，不覆盖已有文件 | P0 | 已存在时仅提示；生成内容含构建/测试命令与目录结构 |
+| CODE-04 ✅ | **`/init`**：扫描仓库生成 `OPENTMD.md` 草稿，不覆盖已有文件 | P0 | 已存在时仅提示；生成内容含构建/测试命令与目录结构 |
 
 ## 上下文与会话
 
 | ID | 需求 | 优先级 | 验收标准 |
 |---|---|---|---|
 | CTX-01 | **文件级检查点**：每轮自动快照被改文件，支持按检查点预览 diff 与回滚（含仅回滚文件/仅回滚对话） | P1 | 在 `/rewind` 基础上增加选项；非 git 仓库同样可用 |
-| CTX-02 | **自定义斜杠命令**：`.opentmd/commands/*.md`（含参数与前置 frontmatter），与 Claude Code 命令目录兼容 | P1 | `/import` 可迁移 `.claude/commands`；出现在 `/help` |
-| CTX-03 | **`@` 引用**：`@file`、`@dir`、`@url` 内联展开并受权限与大小限制 | P1 | 路径补全；越权路径需审批 |
-| CTX-04 | **自动压缩阈值与提示**：接近窗口时自动 `/compact` 并提示，可配置 | P1 | 阈值可配；失败不丢消息 |
+| CTX-02 ✅ | **自定义斜杠命令**：`.opentmd/commands/*.md`（含参数与前置 frontmatter），与 Claude Code 命令目录兼容 | P1 | `/import` 可迁移 `.claude/commands`；出现在 `/help` |
+| CTX-03 ✅ | **`@` 引用**：`@file`、`@dir`、`@url` 内联展开并受权限与大小限制 | P1 | 路径补全；越权路径需审批 |
+| CTX-04 ✅ | **自动压缩阈值与提示**：接近窗口时自动 `/compact` 并提示，可配置 | P1 | 阈值可配；失败不丢消息 |
 | CTX-05 | **输出风格与状态栏**：可配置输出风格（简洁/解释型）与状态栏脚本 | P3 | 配置项文档化 |
 
 ## 扩展生态
@@ -51,8 +52,8 @@
 |---|---|---|---|
 | EXT-01 | **插件 marketplace**：`/plugin install <name>@<source>`，支持 git/URL 源、版本锁定、签名或哈希校验 | P2 | 安装前展示权限与来源；可卸载；校验失败拒绝 |
 | EXT-02 | **MCP OAuth 与远程 HTTP 传输**：授权码+PKCE、令牌安全存储与刷新 | P1 | 令牌不落明文日志；过期自动刷新 |
-| EXT-03 | **Hooks 事件补全**：`Stop`、`SubagentStop`、`PreCompact`、`Notification` 等，对齐 CC 协议 | P1 | 新增事件同步 hooks 文档；超时保护不变 |
-| EXT-04 | **SDK**：Go 包公开 agent 嵌入 API，并提供结构化输出（`--output-format json\|stream-json`） | P1 | headless 可输出 JSON 事件流；有契约 golden |
+| EXT-03 ✅ | **Hooks 事件补全**：`Stop`、`SubagentStop`、`PreCompact`、`Notification` 等，对齐 CC 协议 | P1 | 新增事件同步 hooks 文档；超时保护不变 |
+| EXT-04 | **SDK**：Go 包公开 agent 嵌入 API，并提供结构化输出（`--output-format json\|stream-json`） | P1 | headless 可输出 JSON 事件流；有契约 golden | ✅（CLI）
 
 ## 集成与分发
 

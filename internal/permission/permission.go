@@ -183,6 +183,10 @@ func hasPathPrefix(p, prefix string) bool {
 	return p == prefix || strings.HasPrefix(p, prefix+"/")
 }
 
+// IsSensitivePath reports whether p is a credential or system path that must
+// never be read implicitly (for example by @ mentions).
+func IsSensitivePath(p string) bool { return isSensitivePath(p) }
+
 func isSensitivePath(p string) bool {
 	p = filepath.ToSlash(p)
 	for _, pre := range sensitivePrefixes {

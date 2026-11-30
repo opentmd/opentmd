@@ -59,3 +59,18 @@ func TestCycleSlashSelection(t *testing.T) {
 		t.Fatalf("expected 3, got %d", got)
 	}
 }
+
+func TestSlashCommandsUnique(t *testing.T) {
+	seen := map[string]bool{}
+	for _, c := range slashCommands {
+		if seen[c.Name] {
+			t.Errorf("duplicate slash command %s", c.Name)
+		}
+		seen[c.Name] = true
+	}
+	for alias := range slashAliases {
+		if seen[alias] {
+			t.Errorf("alias %s must not be listed as its own menu entry", alias)
+		}
+	}
+}

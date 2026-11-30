@@ -29,18 +29,20 @@
 
 建议顺序：T-001（独立、低风险）→ T-005 → T-004 → T-003 → T-002（跨平台，最重）。
 
-## M2 — 体验追平（占位）
+## M2 — 体验追平
+
+建议顺序：T-108 → T-104 → T-101/T-102 → T-112 → T-107 → T-103（依赖 provider 能力协商）→ T-109/T-110/T-111。已完成的任务带卡片链接。
 
 | 任务 | 需求 | 优先级 | 状态 |
 |---|---|---|---|
 | T-101 可写子 agent（worktree 隔离可选） | AGT-01 | P1 | ⬜ |
 | T-102 并行子 agent 与统一取消 | AGT-02 | P1 | ⬜ |
 | T-103 多模态图片输入 | AGT-04 | P1 | ⬜ |
-| T-104 文件级检查点 | CTX-01 | P1 | ⬜ |
-| T-105 自定义斜杠命令 `.opentmd/commands` | CTX-02 | P1 | ⬜ |
-| T-106 `@file` / `@dir` / `@url` 引用 | CTX-03 | P1 | ⬜ |
+| T-104 文件级检查点（`/rewind` 与 `filehistory` 已有按轮回退，补任意点预览/仅回滚文件） | CTX-01 | P1 | ⬜ |
+| T-105 自定义斜杠命令 `.opentmd/commands` | CTX-02 | P1 | ✅ [卡片](T-105-custom-commands.md) |
+| T-106 `@file` / `@dir` 引用（`@url` 待做） | CTX-03 | P1 | ✅ [卡片](T-106-at-mentions.md) |
 | T-107 MCP OAuth 与远程 HTTP | EXT-02 | P1 | ⬜ |
-| T-108 SDK 与结构化输出 `--output-format` | EXT-04 | P1 | ⬜ |
+| T-108 SDK 与结构化输出 `--output-format` | EXT-04 | P1 | ✅（[卡片](T-108-structured-output.md)；Go 嵌入 SDK 待续） |
 | T-109 GitHub Actions 示例与 action | INT-01 | P1 | ⬜ |
 | T-110 评测基线（mock provider 子集） | UX-03 | P1 | ⬜ |
 | T-111 企业托管策略 | SEC-03 | P1 | ⬜ |
