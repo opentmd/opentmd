@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>对话压缩 · OpenTMD 文档</title>
+<meta name="description" content="对话压缩 — OpenTMD 文档">
+<link rel="canonical" href="https://www.opentmd.com/zh/compaction.html">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<link rel="stylesheet" href="../assets/docs.css">
+<script>(function(){try{if(localStorage.getItem('opentmd_theme')==='light')document.documentElement.classList.add('light')}catch(e){}})();</script>
+</head>
+<body data-page="compaction">
+<header class="dhdr" id="dhdr">
+  <a class="dhdr-logo" href="./index.html">
+    <span class="dhdr-mark">⚡</span>
+    <span>OpenTMD</span>
+    <span class="dhdr-badge">DOCS</span>
+  </a>
+  <div class="dhdr-right">
+    <button class="search-trigger" data-open-search aria-label="搜索文档">
+      <span>搜索…</span><span class="kbd">⌘K</span>
+    </button>
+    <button class="icon-btn" id="themeBtn" aria-label="切换主题"></button>
+    <a class="dhdr-link" href="https://github.com/opentmd/opentmd-cli" target="_blank" rel="noopener">GitHub →</a>
+    <button class="icon-btn sb-toggle" id="sbToggle" aria-label="目录">☰</button>
+  </div>
+</header>
+<div class="dlayout">
+  <aside class="dside" id="dside"><div class="dside-group"><div class="dside-group-t">用户指南</div><a class="dside-link" href="./index.html" data-slug="index">文档首页</a>
+<a class="dside-link" href="./installation.html" data-slug="installation">安装指南</a>
+<a class="dside-link" href="./uninstall.html" data-slug="uninstall">卸载指南</a>
+<a class="dside-link" href="./usage.html" data-slug="usage">使用指南</a>
+<a class="dside-link" href="./commands.html" data-slug="commands">命令参考</a>
+<a class="dside-link" href="./configuration.html" data-slug="configuration">配置指南</a></div>
+<div class="dside-group"><div class="dside-group-t">架构设计</div><a class="dside-link" href="./overview.html" data-slug="overview">架构概览</a>
+<a class="dside-link" href="./agent.html" data-slug="agent">Agent 编排</a>
+<a class="dside-link" href="./config.html" data-slug="config">配置系统</a>
+<a class="dside-link" href="./provider.html" data-slug="provider">Provider</a>
+<a class="dside-link" href="./tools.html" data-slug="tools">工具系统</a>
+<a class="dside-link" href="./tui.html" data-slug="tui">TUI 界面</a>
+<a class="dside-link" href="./session.html" data-slug="session">会话管理</a>
+<a class="dside-link" href="./memory.html" data-slug="memory">持久记忆</a>
+<a class="dside-link active" href="./compaction.html" data-slug="compaction" aria-current="page">对话压缩</a>
+<a class="dside-link" href="./hooks.html" data-slug="hooks">Hooks</a>
+<a class="dside-link" href="./permission.html" data-slug="permission">权限模型</a>
+<a class="dside-link" href="./mcp.html" data-slug="mcp">MCP</a>
+<a class="dside-link" href="./lsp.html" data-slug="lsp">LSP</a>
+<a class="dside-link" href="./daemon.html" data-slug="daemon">Daemon</a>
+<a class="dside-link" href="./semantic.html" data-slug="semantic">语义分析</a>
+<a class="dside-link" href="./shell-exec.html" data-slug="shell-exec">Shell 执行</a>
+<a class="dside-link" href="./fileio.html" data-slug="fileio">文件 I/O</a>
+<a class="dside-link" href="./setup-wizard.html" data-slug="setup-wizard">设置向导</a></div>
+<div class="dside-group"><div class="dside-group-t">开发指南</div><a class="dside-link" href="./project-structure.html" data-slug="project-structure">项目结构</a>
+<a class="dside-link" href="./build.html" data-slug="build">构建指南</a>
+<a class="dside-link" href="./release.html" data-slug="release">发布指南</a>
+<a class="dside-link" href="./testing.html" data-slug="testing">测试指南</a></div></aside>
+  <main class="dmain prose-docs"><h1>对话压缩 (Compaction)</h1>
+<p>参考 AtomCode 的 <code>/compact</code> 命令，将会话中较早的消息合并为 LLM 摘要，减少上下文占用。</p>
+<h2>触发方式</h2>
+<p>TUI 斜杠命令：</p>
+<pre><code class="language-bash">/compact              # 自动摘要旧消息
+/compact LSP 集成     # 聚焦某主题的摘要
+</code></pre>
+<h2>行为</h2>
+<ol>
+<li>会话至少 <strong>8 条消息</strong>才触发压缩</li>
+<li>保留最近 <strong>6 条</strong>消息完整内容</li>
+<li>对更早的消息生成 LLM 摘要</li>
+<li>合并为一条 <code>[Previous conversation summary]</code> 用户消息写入 session</li>
+<li>若摘要未减小上下文体积，自动回滚</li>
+</ol>
+<p>LLM 摘要失败时回退为机械拼接摘要。</p>
+<h2>实现</h2>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>internal/compaction/compaction.go</code></td>
+<td>PlanSession / Summarize / Apply</td>
+</tr>
+<tr>
+<td><code>internal/agent/compact.go</code></td>
+<td><code>Agent.Compact()</code></td>
+</tr>
+<tr>
+<td><code>internal/session/session.go</code></td>
+<td><code>ReplaceMessages()</code> 持久化</td>
+</tr>
+</tbody></table>
+<h2>与 AtomCode 的差异</h2>
+<p>AtomCode 在完整对话（含 tool result）上做 cache-friendly stub + drain+summarize 多层策略。OpenTMD 当前 session 仅持久化 user/assistant 消息，压缩针对 session 级别的 user/assistant 轮次，实现更轻量。</p>
+</main>
+</div>
+<footer class="dfoot">
+  <span>© 2026 OpenTMD · MIT</span>
+  <a href="https://github.com/opentmd/opentmd-cli/issues" target="_blank" rel="noopener">报告问题</a>
+</footer>
+<div class="search-modal" id="searchModal" aria-hidden="true">
+  <div class="search-modal-bg"></div>
+  <div class="search-panel">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off">
+    <div id="searchResults" class="search-results"></div>
+  </div>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

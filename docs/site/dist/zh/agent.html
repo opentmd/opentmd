@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent 编排 · OpenTMD 文档</title>
+<meta name="description" content="Agent 编排 — OpenTMD 文档">
+<link rel="canonical" href="https://www.opentmd.com/zh/agent.html">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<link rel="stylesheet" href="../assets/docs.css">
+<script>(function(){try{if(localStorage.getItem('opentmd_theme')==='light')document.documentElement.classList.add('light')}catch(e){}})();</script>
+</head>
+<body data-page="agent">
+<header class="dhdr" id="dhdr">
+  <a class="dhdr-logo" href="./index.html">
+    <span class="dhdr-mark">⚡</span>
+    <span>OpenTMD</span>
+    <span class="dhdr-badge">DOCS</span>
+  </a>
+  <div class="dhdr-right">
+    <button class="search-trigger" data-open-search aria-label="搜索文档">
+      <span>搜索…</span><span class="kbd">⌘K</span>
+    </button>
+    <button class="icon-btn" id="themeBtn" aria-label="切换主题"></button>
+    <a class="dhdr-link" href="https://github.com/opentmd/opentmd-cli" target="_blank" rel="noopener">GitHub →</a>
+    <button class="icon-btn sb-toggle" id="sbToggle" aria-label="目录">☰</button>
+  </div>
+</header>
+<div class="dlayout">
+  <aside class="dside" id="dside"><div class="dside-group"><div class="dside-group-t">用户指南</div><a class="dside-link" href="./index.html" data-slug="index">文档首页</a>
+<a class="dside-link" href="./installation.html" data-slug="installation">安装指南</a>
+<a class="dside-link" href="./uninstall.html" data-slug="uninstall">卸载指南</a>
+<a class="dside-link" href="./usage.html" data-slug="usage">使用指南</a>
+<a class="dside-link" href="./commands.html" data-slug="commands">命令参考</a>
+<a class="dside-link" href="./configuration.html" data-slug="configuration">配置指南</a></div>
+<div class="dside-group"><div class="dside-group-t">架构设计</div><a class="dside-link" href="./overview.html" data-slug="overview">架构概览</a>
+<a class="dside-link active" href="./agent.html" data-slug="agent" aria-current="page">Agent 编排</a>
+<a class="dside-link" href="./config.html" data-slug="config">配置系统</a>
+<a class="dside-link" href="./provider.html" data-slug="provider">Provider</a>
+<a class="dside-link" href="./tools.html" data-slug="tools">工具系统</a>
+<a class="dside-link" href="./tui.html" data-slug="tui">TUI 界面</a>
+<a class="dside-link" href="./session.html" data-slug="session">会话管理</a>
+<a class="dside-link" href="./memory.html" data-slug="memory">持久记忆</a>
+<a class="dside-link" href="./compaction.html" data-slug="compaction">对话压缩</a>
+<a class="dside-link" href="./hooks.html" data-slug="hooks">Hooks</a>
+<a class="dside-link" href="./permission.html" data-slug="permission">权限模型</a>
+<a class="dside-link" href="./mcp.html" data-slug="mcp">MCP</a>
+<a class="dside-link" href="./lsp.html" data-slug="lsp">LSP</a>
+<a class="dside-link" href="./daemon.html" data-slug="daemon">Daemon</a>
+<a class="dside-link" href="./semantic.html" data-slug="semantic">语义分析</a>
+<a class="dside-link" href="./shell-exec.html" data-slug="shell-exec">Shell 执行</a>
+<a class="dside-link" href="./fileio.html" data-slug="fileio">文件 I/O</a>
+<a class="dside-link" href="./setup-wizard.html" data-slug="setup-wizard">设置向导</a></div>
+<div class="dside-group"><div class="dside-group-t">开发指南</div><a class="dside-link" href="./project-structure.html" data-slug="project-structure">项目结构</a>
+<a class="dside-link" href="./build.html" data-slug="build">构建指南</a>
+<a class="dside-link" href="./release.html" data-slug="release">发布指南</a>
+<a class="dside-link" href="./testing.html" data-slug="testing">测试指南</a></div></aside>
+  <main class="dmain prose-docs"><h1>Agent 编排系统</h1>
+<h2>概述</h2>
+<p>Agent 是 OpenTMD 的核心编排器，位于 <code>internal/agent/</code>，负责接收用户输入、拼装上下文、调用模型、决策和执行工具、汇总回复的多步循环。</p>
+<h2>核心结构</h2>
+<pre><code class="language-go">type Agent struct {
+    cfg     *config.Config   // 配置引用
+    prov    llm.Provider     // LLM Provider
+    session *session.Store   // 会话存储
+    tools   *tool.Registry   // 工具注册表
+}
+</code></pre>
+<h2>执行流程</h2>
+<pre><code>用户输入
+    ↓
+加载 Session 历史消息
+    ↓
+拼装消息列表 [历史 + 用户输入]
+    ↓
+runLoop:
+  ├─ provider.Chat() 发送请求
+  ├─ 检测响应中的 tool_calls
+  │   ├─ 有 → 逐一执行工具 → 结果加入消息 → 继续循环
+  │   └─ 无 → 输出最终回复 → 退出循环
+  └─ 流式输出 chunk 到 onChunk 回调
+    ↓
+保存用户消息 + AI 回复到 Session
+    ↓
+返回完整回复
+</code></pre>
+<h2>System Prompt</h2>
+<p>Agent 预设系统提示词，定义 AI 助手的角色和行为准则：</p>
+<pre><code class="language-text">You are OpenTMD, an AI coding assistant running in the user&#39;s terminal.
+You can autonomously read files, list directories, and run shell commands
+using the provided tools.
+</code></pre>
+<p>规则包括：</p>
+<ul>
+<li>分析后再行动，一步只调用一个工具</li>
+<li>所有路径相对于用户工作目录</li>
+<li>工具失败时解释错误并尝试替代方案</li>
+<li>不编造文件内容或命令输出</li>
+</ul>
+<h2>流式处理</h2>
+<p><code>Chat()</code> 方法接受 <code>StreamHandler</code> 回调，每个流式 chunk 都会触发回调，实现实时输出。</p>
+<h2>非交互模式</h2>
+<p><code>ChatToWriter()</code> 封装 <code>Chat()</code>，直接将流式输出写入 <code>io.Writer</code>（如 stdout），用于 Prompt 模式。</p>
+<h2>Session 操作</h2>
+<p>Agent 暴露 Session 操作接口供 TUI 调用：</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>功能</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Session()</code></td>
+<td>获取当前 Session</td>
+</tr>
+<tr>
+<td><code>ClearSession()</code></td>
+<td>清空会话</td>
+</tr>
+<tr>
+<td><code>LoadSession(id)</code></td>
+<td>加载指定 Session</td>
+</tr>
+<tr>
+<td><code>ListSessions()</code></td>
+<td>列出所有 Session</td>
+</tr>
+<tr>
+<td><code>NewSession()</code></td>
+<td>新建 Session</td>
+</tr>
+</tbody></table>
+</main>
+</div>
+<footer class="dfoot">
+  <span>© 2026 OpenTMD · MIT</span>
+  <a href="https://github.com/opentmd/opentmd-cli/issues" target="_blank" rel="noopener">报告问题</a>
+</footer>
+<div class="search-modal" id="searchModal" aria-hidden="true">
+  <div class="search-modal-bg"></div>
+  <div class="search-panel">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off">
+    <div id="searchResults" class="search-results"></div>
+  </div>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

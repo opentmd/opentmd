@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文档首页 · OpenTMD 文档</title>
+<meta name="description" content="OpenTMD 文档中心与快速导航">
+<link rel="canonical" href="https://www.opentmd.com/zh/index.html">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<link rel="stylesheet" href="../assets/docs.css">
+<script>(function(){try{if(localStorage.getItem('opentmd_theme')==='light')document.documentElement.classList.add('light')}catch(e){}})();</script>
+</head>
+<body data-page="index">
+<header class="dhdr" id="dhdr">
+  <a class="dhdr-logo" href="./index.html">
+    <span class="dhdr-mark">⚡</span>
+    <span>OpenTMD</span>
+    <span class="dhdr-badge">DOCS</span>
+  </a>
+  <div class="dhdr-right">
+    <button class="search-trigger" data-open-search aria-label="搜索文档">
+      <span>搜索…</span><span class="kbd">⌘K</span>
+    </button>
+    <button class="icon-btn" id="themeBtn" aria-label="切换主题"></button>
+    <a class="dhdr-link" href="https://github.com/opentmd/opentmd-cli" target="_blank" rel="noopener">GitHub →</a>
+    <button class="icon-btn sb-toggle" id="sbToggle" aria-label="目录">☰</button>
+  </div>
+</header>
+<div class="dlayout">
+  <aside class="dside" id="dside"><div class="dside-group"><div class="dside-group-t">用户指南</div><a class="dside-link active" href="./index.html" data-slug="index" aria-current="page">文档首页</a>
+<a class="dside-link" href="./installation.html" data-slug="installation">安装指南</a>
+<a class="dside-link" href="./uninstall.html" data-slug="uninstall">卸载指南</a>
+<a class="dside-link" href="./usage.html" data-slug="usage">使用指南</a>
+<a class="dside-link" href="./commands.html" data-slug="commands">命令参考</a>
+<a class="dside-link" href="./configuration.html" data-slug="configuration">配置指南</a></div>
+<div class="dside-group"><div class="dside-group-t">架构设计</div><a class="dside-link" href="./overview.html" data-slug="overview">架构概览</a>
+<a class="dside-link" href="./agent.html" data-slug="agent">Agent 编排</a>
+<a class="dside-link" href="./config.html" data-slug="config">配置系统</a>
+<a class="dside-link" href="./provider.html" data-slug="provider">Provider</a>
+<a class="dside-link" href="./tools.html" data-slug="tools">工具系统</a>
+<a class="dside-link" href="./tui.html" data-slug="tui">TUI 界面</a>
+<a class="dside-link" href="./session.html" data-slug="session">会话管理</a>
+<a class="dside-link" href="./memory.html" data-slug="memory">持久记忆</a>
+<a class="dside-link" href="./compaction.html" data-slug="compaction">对话压缩</a>
+<a class="dside-link" href="./hooks.html" data-slug="hooks">Hooks</a>
+<a class="dside-link" href="./permission.html" data-slug="permission">权限模型</a>
+<a class="dside-link" href="./mcp.html" data-slug="mcp">MCP</a>
+<a class="dside-link" href="./lsp.html" data-slug="lsp">LSP</a>
+<a class="dside-link" href="./daemon.html" data-slug="daemon">Daemon</a>
+<a class="dside-link" href="./semantic.html" data-slug="semantic">语义分析</a>
+<a class="dside-link" href="./shell-exec.html" data-slug="shell-exec">Shell 执行</a>
+<a class="dside-link" href="./fileio.html" data-slug="fileio">文件 I/O</a>
+<a class="dside-link" href="./setup-wizard.html" data-slug="setup-wizard">设置向导</a></div>
+<div class="dside-group"><div class="dside-group-t">开发指南</div><a class="dside-link" href="./project-structure.html" data-slug="project-structure">项目结构</a>
+<a class="dside-link" href="./build.html" data-slug="build">构建指南</a>
+<a class="dside-link" href="./release.html" data-slug="release">发布指南</a>
+<a class="dside-link" href="./testing.html" data-slug="testing">测试指南</a></div></aside>
+  <main class="dmain prose-docs"><h1>OpenTMD-Cli 文档中心</h1>
+<blockquote>
+<p>开源终端 AI 编码助手 — Go 单二进制部署。</p>
+</blockquote>
+<p><strong>在线文档</strong>: <a href="https://www.opentmd.com">www.opentmd.com</a> · <a href="https://opentmd.com">opentmd.com</a></p>
+<p>本地构建站点：<code>cd docs/site &amp;&amp; npm install &amp;&amp; npm run build &amp;&amp; npm run serve</code></p>
+<p>域名与 DNS 配置见 <a href="./DNS.html">docs/site/DNS.md</a>。</p>
+<h2>快速导航</h2>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>文档</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>安装</td>
+<td><a href="./installation.html">安装指南</a></td>
+</tr>
+<tr>
+<td>卸载</td>
+<td><a href="./uninstall.html">卸载指南</a></td>
+</tr>
+<tr>
+<td>日常使用</td>
+<td><a href="./usage.html">使用指南</a></td>
+</tr>
+<tr>
+<td>CLI 参考</td>
+<td><a href="./commands.html">命令参考</a></td>
+</tr>
+<tr>
+<td>配置</td>
+<td><a href="./configuration.html">配置指南</a></td>
+</tr>
+<tr>
+<td>构建发布</td>
+<td><a href="./build.html">构建指南</a> · <a href="./release.html">发布指南</a></td>
+</tr>
+</tbody></table>
+<h2>用户指南</h2>
+<table>
+<thead>
+<tr>
+<th>文档</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="./index.html">README</a></td>
+<td>项目概览、快速开始</td>
+</tr>
+<tr>
+<td><a href="./installation.html">安装指南</a></td>
+<td>curl / npm / 源码安装</td>
+</tr>
+<tr>
+<td><a href="./uninstall.html">卸载指南</a></td>
+<td>分组卸载、备份与回滚</td>
+</tr>
+<tr>
+<td><a href="./usage.html">使用指南</a></td>
+<td>TUI、Headless、记忆、压缩</td>
+</tr>
+<tr>
+<td><a href="./commands.html">命令参考</a></td>
+<td>CLI 参数与子命令</td>
+</tr>
+<tr>
+<td><a href="./configuration.html">配置指南</a></td>
+<td>config.toml、LSP、Provider</td>
+</tr>
+<tr>
+<td><a href="./index.html">Docker 部署</a></td>
+<td>Daemon 容器化</td>
+</tr>
+</tbody></table>
+<h2>架构设计</h2>
+<table>
+<thead>
+<tr>
+<th>文档</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="./overview.html">架构概览</a></td>
+<td>模块划分与数据流</td>
+</tr>
+<tr>
+<td><a href="./agent.html">Agent 编排</a></td>
+<td>多步循环、工具调度</td>
+</tr>
+<tr>
+<td><a href="./config.html">配置系统</a></td>
+<td>TOML、Provider 预设</td>
+</tr>
+<tr>
+<td><a href="./provider.html">Provider 系统</a></td>
+<td>LLM Provider 接口</td>
+</tr>
+<tr>
+<td><a href="./tools.html">工具系统</a></td>
+<td>工具注册与执行</td>
+</tr>
+<tr>
+<td><a href="./tui.html">TUI 终端界面</a></td>
+<td>Bubble Tea、斜杠命令</td>
+</tr>
+<tr>
+<td><a href="./session.html">会话管理</a></td>
+<td>JSON 持久化</td>
+</tr>
+<tr>
+<td><a href="./memory.html">持久记忆</a></td>
+<td>memory.md 全局 + 项目</td>
+</tr>
+<tr>
+<td><a href="./compaction.html">对话压缩</a></td>
+<td><code>/compact</code> 摘要策略</td>
+</tr>
+<tr>
+<td><a href="./hooks.html">Hooks 系统</a></td>
+<td>Pre/Post ToolUse</td>
+</tr>
+<tr>
+<td><a href="./permission.html">权限模型</a></td>
+<td>审批流</td>
+</tr>
+<tr>
+<td><a href="./mcp.html">MCP 协议</a></td>
+<td>外部工具集成</td>
+</tr>
+<tr>
+<td><a href="./lsp.html">LSP 诊断</a></td>
+<td>语言服务器客户端</td>
+</tr>
+<tr>
+<td><a href="./daemon.html">Daemon 服务</a></td>
+<td>HTTP SSE API</td>
+</tr>
+<tr>
+<td><a href="./semantic.html">语义分析</a></td>
+<td>tree-sitter 索引</td>
+</tr>
+<tr>
+<td><a href="./shell-exec.html">Shell 执行</a></td>
+<td>命令引擎</td>
+</tr>
+<tr>
+<td><a href="./fileio.html">文件 I/O</a></td>
+<td>读写与编辑</td>
+</tr>
+<tr>
+<td><a href="./setup-wizard.html">设置向导</a></td>
+<td>首次启动</td>
+</tr>
+</tbody></table>
+<h2>开发指南</h2>
+<table>
+<thead>
+<tr>
+<th>文档</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="./.opentmd.html">项目指令</a></td>
+<td>技术栈、目录结构、规范</td>
+</tr>
+<tr>
+<td><a href="./project-structure.html">项目结构</a></td>
+<td>目录布局</td>
+</tr>
+<tr>
+<td><a href="./build.html">构建指南</a></td>
+<td>编译与部署</td>
+</tr>
+<tr>
+<td><a href="./release.html">发布指南</a></td>
+<td>GitHub Release + npm</td>
+</tr>
+<tr>
+<td><a href="./testing.html">测试指南</a></td>
+<td>测试方法</td>
+</tr>
+<tr>
+<td><a href="./index.html">npm 包</a></td>
+<td><code>@opentmd/cli</code> 发布说明</td>
+</tr>
+</tbody></table>
+<h2>产品文档</h2>
+<table>
+<thead>
+<tr>
+<th>文档</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="./OpenTMD-Cli%20%E4%BA%A7%E5%93%81%E9%9C%80%E6%B1%82%E6%96%87%E6%A1%A3.html">PRD</a></td>
+<td>产品需求文档</td>
+</tr>
+</tbody></table>
+</main>
+</div>
+<footer class="dfoot">
+  <span>© 2026 OpenTMD · MIT</span>
+  <a href="https://github.com/opentmd/opentmd-cli/issues" target="_blank" rel="noopener">报告问题</a>
+</footer>
+<div class="search-modal" id="searchModal" aria-hidden="true">
+  <div class="search-modal-bg"></div>
+  <div class="search-panel">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off">
+    <div id="searchResults" class="search-results"></div>
+  </div>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

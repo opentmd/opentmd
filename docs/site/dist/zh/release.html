@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>发布指南 · OpenTMD 文档</title>
+<meta name="description" content="发布指南 — OpenTMD 文档">
+<link rel="canonical" href="https://www.opentmd.com/zh/release.html">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<link rel="stylesheet" href="../assets/docs.css">
+<script>(function(){try{if(localStorage.getItem('opentmd_theme')==='light')document.documentElement.classList.add('light')}catch(e){}})();</script>
+</head>
+<body data-page="release">
+<header class="dhdr" id="dhdr">
+  <a class="dhdr-logo" href="./index.html">
+    <span class="dhdr-mark">⚡</span>
+    <span>OpenTMD</span>
+    <span class="dhdr-badge">DOCS</span>
+  </a>
+  <div class="dhdr-right">
+    <button class="search-trigger" data-open-search aria-label="搜索文档">
+      <span>搜索…</span><span class="kbd">⌘K</span>
+    </button>
+    <button class="icon-btn" id="themeBtn" aria-label="切换主题"></button>
+    <a class="dhdr-link" href="https://github.com/opentmd/opentmd-cli" target="_blank" rel="noopener">GitHub →</a>
+    <button class="icon-btn sb-toggle" id="sbToggle" aria-label="目录">☰</button>
+  </div>
+</header>
+<div class="dlayout">
+  <aside class="dside" id="dside"><div class="dside-group"><div class="dside-group-t">用户指南</div><a class="dside-link" href="./index.html" data-slug="index">文档首页</a>
+<a class="dside-link" href="./installation.html" data-slug="installation">安装指南</a>
+<a class="dside-link" href="./uninstall.html" data-slug="uninstall">卸载指南</a>
+<a class="dside-link" href="./usage.html" data-slug="usage">使用指南</a>
+<a class="dside-link" href="./commands.html" data-slug="commands">命令参考</a>
+<a class="dside-link" href="./configuration.html" data-slug="configuration">配置指南</a></div>
+<div class="dside-group"><div class="dside-group-t">架构设计</div><a class="dside-link" href="./overview.html" data-slug="overview">架构概览</a>
+<a class="dside-link" href="./agent.html" data-slug="agent">Agent 编排</a>
+<a class="dside-link" href="./config.html" data-slug="config">配置系统</a>
+<a class="dside-link" href="./provider.html" data-slug="provider">Provider</a>
+<a class="dside-link" href="./tools.html" data-slug="tools">工具系统</a>
+<a class="dside-link" href="./tui.html" data-slug="tui">TUI 界面</a>
+<a class="dside-link" href="./session.html" data-slug="session">会话管理</a>
+<a class="dside-link" href="./memory.html" data-slug="memory">持久记忆</a>
+<a class="dside-link" href="./compaction.html" data-slug="compaction">对话压缩</a>
+<a class="dside-link" href="./hooks.html" data-slug="hooks">Hooks</a>
+<a class="dside-link" href="./permission.html" data-slug="permission">权限模型</a>
+<a class="dside-link" href="./mcp.html" data-slug="mcp">MCP</a>
+<a class="dside-link" href="./lsp.html" data-slug="lsp">LSP</a>
+<a class="dside-link" href="./daemon.html" data-slug="daemon">Daemon</a>
+<a class="dside-link" href="./semantic.html" data-slug="semantic">语义分析</a>
+<a class="dside-link" href="./shell-exec.html" data-slug="shell-exec">Shell 执行</a>
+<a class="dside-link" href="./fileio.html" data-slug="fileio">文件 I/O</a>
+<a class="dside-link" href="./setup-wizard.html" data-slug="setup-wizard">设置向导</a></div>
+<div class="dside-group"><div class="dside-group-t">开发指南</div><a class="dside-link" href="./project-structure.html" data-slug="project-structure">项目结构</a>
+<a class="dside-link" href="./build.html" data-slug="build">构建指南</a>
+<a class="dside-link active" href="./release.html" data-slug="release" aria-current="page">发布指南</a>
+<a class="dside-link" href="./testing.html" data-slug="testing">测试指南</a></div></aside>
+  <main class="dmain prose-docs"><h1>发布指南</h1>
+<h2>GitHub Release</h2>
+<h3>1. 交叉编译</h3>
+<pre><code class="language-bash">VERSION=0.1.0 ./scripts/build.sh --release
+ls -lh dist/
+</code></pre>
+<p>产物命名：<code>opentmd_linux_amd64</code>、<code>opentmd_linux_arm64</code>、<code>opentmd_darwin_amd64</code>、<code>opentmd_darwin_arm64</code></p>
+<h3>2. 打包（可选）</h3>
+<p>安装脚本支持 <code>.tar.gz</code> 和裸二进制两种格式：</p>
+<pre><code class="language-bash">cd dist
+for f in opentmd_*; do
+  tar czf &quot;${f}.tar.gz&quot; &quot;$f&quot;
+done
+</code></pre>
+<h3>3. 创建 GitHub Release</h3>
+<p>上传以下资产（tag 如 <code>v0.1.0</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>资产</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>opentmd_linux_amd64.tar.gz</code></td>
+<td>curl 安装 / npm</td>
+</tr>
+<tr>
+<td><code>opentmd_linux_arm64.tar.gz</code></td>
+<td>curl 安装 / npm</td>
+</tr>
+<tr>
+<td><code>opentmd_darwin_amd64.tar.gz</code></td>
+<td>curl 安装 / npm</td>
+</tr>
+<tr>
+<td><code>opentmd_darwin_arm64.tar.gz</code></td>
+<td>curl 安装 / npm</td>
+</tr>
+</tbody></table>
+<p>安装脚本会依次尝试多种 URL 模式，兼容裸二进制命名。</p>
+<h3>4. 验证 curl 安装</h3>
+<pre><code class="language-bash">curl -fsSL .../install.sh | bash -s -- --version v0.1.0
+opentmd --version
+</code></pre>
+<h2>npm 发布</h2>
+<h3>包结构</h3>
+<table>
+<thead>
+<tr>
+<th>包名</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>@opentmd/cli</code></td>
+<td>核心包（Node.js shim + optionalDependencies）</td>
+</tr>
+<tr>
+<td><code>@opentmd/cli-darwin-arm64</code></td>
+<td>macOS Apple Silicon 二进制</td>
+</tr>
+<tr>
+<td><code>@opentmd/cli-darwin-x64</code></td>
+<td>macOS Intel 二进制</td>
+</tr>
+<tr>
+<td><code>@opentmd/cli-linux-arm64</code></td>
+<td>Linux ARM64 二进制</td>
+</tr>
+<tr>
+<td><code>@opentmd/cli-linux-x64</code></td>
+<td>Linux AMD64 二进制</td>
+</tr>
+</tbody></table>
+<p>源码位于 <code>packages/npm/</code>。</p>
+<h3>发布命令</h3>
+<p>需先完成 GitHub Release 上传（npm 脚本从 Release 下载二进制）：</p>
+<pre><code class="language-bash">./packages/npm/scripts/build.sh 0.1.0
+
+# 预演
+./packages/npm/scripts/build.sh 0.1.0 --dry-run
+</code></pre>
+<h3>用户安装</h3>
+<pre><code class="language-bash">npm install -g @opentmd/cli
+opentmd --version
+</code></pre>
+<h2>安装脚本分发</h2>
+<p>用户可通过以下方式安装：</p>
+<pre><code class="language-bash"># curl（无需 Node.js）
+curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/install.sh | bash
+
+# npm（需 Node.js ≥ 18）
+npm install -g @opentmd/cli
+
+# 源码
+git clone ... &amp;&amp; ./scripts/install.sh
+</code></pre>
+<h2>版本号约定</h2>
+<ul>
+<li>CLI <code>--version</code> 由构建时 <code>-ldflags &quot;-X main.Version=...&quot;</code> 注入</li>
+<li>npm 包版本与 GitHub Release tag 对齐（不含 <code>v</code> 前缀或一致即可，发布脚本自动处理）</li>
+<li>开发构建默认为 <code>dev</code></li>
+</ul>
+</main>
+</div>
+<footer class="dfoot">
+  <span>© 2026 OpenTMD · MIT</span>
+  <a href="https://github.com/opentmd/opentmd-cli/issues" target="_blank" rel="noopener">报告问题</a>
+</footer>
+<div class="search-modal" id="searchModal" aria-hidden="true">
+  <div class="search-modal-bg"></div>
+  <div class="search-panel">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off">
+    <div id="searchResults" class="search-results"></div>
+  </div>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

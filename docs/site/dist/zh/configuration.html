@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>配置指南 · OpenTMD 文档</title>
+<meta name="description" content="配置指南 — OpenTMD 文档">
+<link rel="canonical" href="https://www.opentmd.com/zh/configuration.html">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<link rel="stylesheet" href="../assets/docs.css">
+<script>(function(){try{if(localStorage.getItem('opentmd_theme')==='light')document.documentElement.classList.add('light')}catch(e){}})();</script>
+</head>
+<body data-page="configuration">
+<header class="dhdr" id="dhdr">
+  <a class="dhdr-logo" href="./index.html">
+    <span class="dhdr-mark">⚡</span>
+    <span>OpenTMD</span>
+    <span class="dhdr-badge">DOCS</span>
+  </a>
+  <div class="dhdr-right">
+    <button class="search-trigger" data-open-search aria-label="搜索文档">
+      <span>搜索…</span><span class="kbd">⌘K</span>
+    </button>
+    <button class="icon-btn" id="themeBtn" aria-label="切换主题"></button>
+    <a class="dhdr-link" href="https://github.com/opentmd/opentmd-cli" target="_blank" rel="noopener">GitHub →</a>
+    <button class="icon-btn sb-toggle" id="sbToggle" aria-label="目录">☰</button>
+  </div>
+</header>
+<div class="dlayout">
+  <aside class="dside" id="dside"><div class="dside-group"><div class="dside-group-t">用户指南</div><a class="dside-link" href="./index.html" data-slug="index">文档首页</a>
+<a class="dside-link" href="./installation.html" data-slug="installation">安装指南</a>
+<a class="dside-link" href="./uninstall.html" data-slug="uninstall">卸载指南</a>
+<a class="dside-link" href="./usage.html" data-slug="usage">使用指南</a>
+<a class="dside-link" href="./commands.html" data-slug="commands">命令参考</a>
+<a class="dside-link active" href="./configuration.html" data-slug="configuration" aria-current="page">配置指南</a></div>
+<div class="dside-group"><div class="dside-group-t">架构设计</div><a class="dside-link" href="./overview.html" data-slug="overview">架构概览</a>
+<a class="dside-link" href="./agent.html" data-slug="agent">Agent 编排</a>
+<a class="dside-link" href="./config.html" data-slug="config">配置系统</a>
+<a class="dside-link" href="./provider.html" data-slug="provider">Provider</a>
+<a class="dside-link" href="./tools.html" data-slug="tools">工具系统</a>
+<a class="dside-link" href="./tui.html" data-slug="tui">TUI 界面</a>
+<a class="dside-link" href="./session.html" data-slug="session">会话管理</a>
+<a class="dside-link" href="./memory.html" data-slug="memory">持久记忆</a>
+<a class="dside-link" href="./compaction.html" data-slug="compaction">对话压缩</a>
+<a class="dside-link" href="./hooks.html" data-slug="hooks">Hooks</a>
+<a class="dside-link" href="./permission.html" data-slug="permission">权限模型</a>
+<a class="dside-link" href="./mcp.html" data-slug="mcp">MCP</a>
+<a class="dside-link" href="./lsp.html" data-slug="lsp">LSP</a>
+<a class="dside-link" href="./daemon.html" data-slug="daemon">Daemon</a>
+<a class="dside-link" href="./semantic.html" data-slug="semantic">语义分析</a>
+<a class="dside-link" href="./shell-exec.html" data-slug="shell-exec">Shell 执行</a>
+<a class="dside-link" href="./fileio.html" data-slug="fileio">文件 I/O</a>
+<a class="dside-link" href="./setup-wizard.html" data-slug="setup-wizard">设置向导</a></div>
+<div class="dside-group"><div class="dside-group-t">开发指南</div><a class="dside-link" href="./project-structure.html" data-slug="project-structure">项目结构</a>
+<a class="dside-link" href="./build.html" data-slug="build">构建指南</a>
+<a class="dside-link" href="./release.html" data-slug="release">发布指南</a>
+<a class="dside-link" href="./testing.html" data-slug="testing">测试指南</a></div></aside>
+  <main class="dmain prose-docs"><h1>配置指南</h1>
+<h2>配置文件</h2>
+<p>路径: <code>~/.opentmd/config.toml</code></p>
+<h3>完整配置</h3>
+<pre><code class="language-toml">[default]
+provider = &quot;deepseek&quot;
+model = &quot;deepseek-chat&quot;
+
+[providers.deepseek]
+base_url = &quot;https://api.deepseek.com&quot;
+api_key = &quot;sk-...&quot;
+
+[providers.openai]
+base_url = &quot;https://api.openai.com/v1&quot;
+api_key = &quot;sk-...&quot;
+
+[providers.claude]
+base_url = &quot;https://openrouter.ai/api/v1&quot;
+api_key = &quot;sk-...&quot;
+
+[providers.glm]
+base_url = &quot;https://open.bigmodel.cn/api/paas/v4&quot;
+api_key = &quot;&quot;
+
+[providers.qwen]
+base_url = &quot;https://dashscope.aliyuncs.com/compatible-mode/v1&quot;
+api_key = &quot;&quot;
+
+[providers.ollama]
+base_url = &quot;http://127.0.0.1:11434&quot;
+api_key = &quot;ollama&quot;
+
+[session]
+persist = true
+
+[tui]
+theme = &quot;dark&quot;
+stream = true
+
+[agent]
+max_iterations = 10
+
+[lsp]
+enabled = true
+auto_detect = true
+diagnostics_settle_delay_ms = 300
+warmup_file_limit = 40
+
+# 可选：按扩展名覆盖内置语言服务器
+# [lsp.servers.go]
+# command = &quot;gopls&quot;
+# args = [&quot;serve&quot;]
+</code></pre>
+<h2>LSP 语言服务器</h2>
+<p>OpenTMD 内置 LSP 客户端，供 <code>diagnostics</code> 工具与写文件后自动同步使用。需在 PATH 中安装对应语言服务器（如 <code>gopls</code>、<code>rust-analyzer</code>）。</p>
+<table>
+<thead>
+<tr>
+<th>配置项</th>
+<th>说明</th>
+<th>默认值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>lsp.enabled</code></td>
+<td>启用 LSP 诊断</td>
+<td><code>true</code></td>
+</tr>
+<tr>
+<td><code>lsp.auto_detect</code></td>
+<td>自动注册内置语言服务器</td>
+<td><code>true</code></td>
+</tr>
+<tr>
+<td><code>lsp.diagnostics_settle_delay_ms</code></td>
+<td>文件同步后等待诊断的毫秒数</td>
+<td><code>300</code></td>
+</tr>
+<tr>
+<td><code>lsp.warmup_file_limit</code></td>
+<td>项目级诊断预热文件数上限</td>
+<td><code>40</code></td>
+</tr>
+<tr>
+<td><code>lsp.servers.&lt;ext&gt;</code></td>
+<td>按扩展名自定义 command/args</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<ul>
+<li><code>auto_detect = false</code> 且未配置 <code>servers</code> 时，不会自动启动任何 LSP</li>
+<li>TUI 中 <code>/lsp</code> 查看状态，<code>/lsp reload</code> 重启 LSP 客户端</li>
+<li>Daemon：<code>GET /lsp/status</code>（JSON）、<code>POST /lsp/reload</code></li>
+</ul>
+<p>内置映射：<code>.go</code> → gopls，<code>.rs</code> → rust-analyzer，<code>.ts/.js</code> → typescript-language-server，<code>.py</code> → pylsp，<code>.java</code> → jdtls</p>
+<h2>支持的 Provider</h2>
+<table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>端点</th>
+<th>需 API Key</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>DeepSeek</strong></td>
+<td><code>https://api.deepseek.com</code></td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>OpenAI</strong></td>
+<td><code>https://api.openai.com/v1</code></td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Claude</strong> (via OpenRouter)</td>
+<td><code>https://openrouter.ai/api/v1</code></td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>GLM (智谱)</strong></td>
+<td><code>https://open.bigmodel.cn/api/paas/v4</code></td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Qwen (通义千问)</strong></td>
+<td><code>https://dashscope.aliyuncs.com/compatible-mode/v1</code></td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Ollama (本地)</strong></td>
+<td><code>http://127.0.0.1:11434</code></td>
+<td>❌</td>
+</tr>
+</tbody></table>
+<p>所有 Provider 使用 OpenAI 兼容 API 接口。</p>
+<h2>配置方式</h2>
+<h3>方式一：首次启动向导</h3>
+<p>首次运行 <code>opentmd</code> 自动进入 3 步配置向导。</p>
+<h3>方式二：登录命令</h3>
+<pre><code class="language-bash">opentmd login                     # 交互式选择
+opentmd login --provider deepseek # 直接指定
+opentmd login --oauth             # OAuth（即将上线）
+</code></pre>
+<h3>方式三：手动编辑</h3>
+<p>直接编辑 <code>~/.opentmd/config.toml</code>。</p>
+<h2>配置项说明</h2>
+<table>
+<thead>
+<tr>
+<th>配置项</th>
+<th>说明</th>
+<th>默认值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>default.provider</code></td>
+<td>默认 Provider</td>
+<td>deepseek</td>
+</tr>
+<tr>
+<td><code>default.model</code></td>
+<td>默认模型</td>
+<td>deepseek-chat</td>
+</tr>
+<tr>
+<td><code>session.persist</code></td>
+<td>会话持久化</td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>tui.theme</code></td>
+<td>界面主题</td>
+<td>dark</td>
+</tr>
+<tr>
+<td><code>tui.stream</code></td>
+<td>流式输出</td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>agent.max_iterations</code></td>
+<td>最大推理轮次</td>
+<td>10</td>
+</tr>
+<tr>
+<td><code>lsp.enabled</code></td>
+<td>启用 LSP 诊断</td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>lsp.auto_detect</code></td>
+<td>自动检测语言服务器</td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>lsp.diagnostics_settle_delay_ms</code></td>
+<td>诊断 settle 延迟 (ms)</td>
+<td>300</td>
+</tr>
+<tr>
+<td><code>lsp.warmup_file_limit</code></td>
+<td>项目预热文件数</td>
+<td>40</td>
+</tr>
+</tbody></table>
+<h2>环境变量</h2>
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>OPENTMD_NO_ALT_SCREEN</code></td>
+<td>设为 <code>1</code> 禁用 TUI 备用屏幕（便于终端内选中复制）</td>
+</tr>
+<tr>
+<td><code>DEEPSEEK_API_KEY</code> 等</td>
+<td>部分 Provider 支持从环境变量读取 API Key</td>
+</tr>
+</tbody></table>
+<h2>数据目录</h2>
+<p><code>~/.opentmd/</code> 结构见 <a href="./project-structure.html#%E9%85%8D%E7%BD%AE%E4%B8%8E%E6%95%B0%E6%8D%AE%E7%9B%AE%E5%BD%95">项目结构 — 配置与数据目录</a>。</p>
+</main>
+</div>
+<footer class="dfoot">
+  <span>© 2026 OpenTMD · MIT</span>
+  <a href="https://github.com/opentmd/opentmd-cli/issues" target="_blank" rel="noopener">报告问题</a>
+</footer>
+<div class="search-modal" id="searchModal" aria-hidden="true">
+  <div class="search-modal-bg"></div>
+  <div class="search-panel">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off">
+    <div id="searchResults" class="search-results"></div>
+  </div>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

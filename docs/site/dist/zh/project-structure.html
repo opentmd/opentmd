@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目结构 · OpenTMD 文档</title>
+<meta name="description" content="项目结构 — OpenTMD 文档">
+<link rel="canonical" href="https://www.opentmd.com/zh/project-structure.html">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<link rel="stylesheet" href="../assets/docs.css">
+<script>(function(){try{if(localStorage.getItem('opentmd_theme')==='light')document.documentElement.classList.add('light')}catch(e){}})();</script>
+</head>
+<body data-page="project-structure">
+<header class="dhdr" id="dhdr">
+  <a class="dhdr-logo" href="./index.html">
+    <span class="dhdr-mark">⚡</span>
+    <span>OpenTMD</span>
+    <span class="dhdr-badge">DOCS</span>
+  </a>
+  <div class="dhdr-right">
+    <button class="search-trigger" data-open-search aria-label="搜索文档">
+      <span>搜索…</span><span class="kbd">⌘K</span>
+    </button>
+    <button class="icon-btn" id="themeBtn" aria-label="切换主题"></button>
+    <a class="dhdr-link" href="https://github.com/opentmd/opentmd-cli" target="_blank" rel="noopener">GitHub →</a>
+    <button class="icon-btn sb-toggle" id="sbToggle" aria-label="目录">☰</button>
+  </div>
+</header>
+<div class="dlayout">
+  <aside class="dside" id="dside"><div class="dside-group"><div class="dside-group-t">用户指南</div><a class="dside-link" href="./index.html" data-slug="index">文档首页</a>
+<a class="dside-link" href="./installation.html" data-slug="installation">安装指南</a>
+<a class="dside-link" href="./uninstall.html" data-slug="uninstall">卸载指南</a>
+<a class="dside-link" href="./usage.html" data-slug="usage">使用指南</a>
+<a class="dside-link" href="./commands.html" data-slug="commands">命令参考</a>
+<a class="dside-link" href="./configuration.html" data-slug="configuration">配置指南</a></div>
+<div class="dside-group"><div class="dside-group-t">架构设计</div><a class="dside-link" href="./overview.html" data-slug="overview">架构概览</a>
+<a class="dside-link" href="./agent.html" data-slug="agent">Agent 编排</a>
+<a class="dside-link" href="./config.html" data-slug="config">配置系统</a>
+<a class="dside-link" href="./provider.html" data-slug="provider">Provider</a>
+<a class="dside-link" href="./tools.html" data-slug="tools">工具系统</a>
+<a class="dside-link" href="./tui.html" data-slug="tui">TUI 界面</a>
+<a class="dside-link" href="./session.html" data-slug="session">会话管理</a>
+<a class="dside-link" href="./memory.html" data-slug="memory">持久记忆</a>
+<a class="dside-link" href="./compaction.html" data-slug="compaction">对话压缩</a>
+<a class="dside-link" href="./hooks.html" data-slug="hooks">Hooks</a>
+<a class="dside-link" href="./permission.html" data-slug="permission">权限模型</a>
+<a class="dside-link" href="./mcp.html" data-slug="mcp">MCP</a>
+<a class="dside-link" href="./lsp.html" data-slug="lsp">LSP</a>
+<a class="dside-link" href="./daemon.html" data-slug="daemon">Daemon</a>
+<a class="dside-link" href="./semantic.html" data-slug="semantic">语义分析</a>
+<a class="dside-link" href="./shell-exec.html" data-slug="shell-exec">Shell 执行</a>
+<a class="dside-link" href="./fileio.html" data-slug="fileio">文件 I/O</a>
+<a class="dside-link" href="./setup-wizard.html" data-slug="setup-wizard">设置向导</a></div>
+<div class="dside-group"><div class="dside-group-t">开发指南</div><a class="dside-link active" href="./project-structure.html" data-slug="project-structure" aria-current="page">项目结构</a>
+<a class="dside-link" href="./build.html" data-slug="build">构建指南</a>
+<a class="dside-link" href="./release.html" data-slug="release">发布指南</a>
+<a class="dside-link" href="./testing.html" data-slug="testing">测试指南</a></div></aside>
+  <main class="dmain prose-docs"><h1>项目结构</h1>
+<h2>目录布局</h2>
+<pre><code>opentmd-cli/
+├── cmd/opentmd/              # CLI 入口（Cobra）
+│   ├── main.go               # 根命令、login、config
+│   ├── daemon.go             # daemon 子命令
+│   ├── mcp.go                # mcp 子命令
+│   └── output.go             # Headless 输出
+├── internal/                 # 内部包
+│   ├── agent/                # Agent 编排、compact
+│   ├── compaction/           # 对话压缩
+│   ├── config/               # TOML 配置
+│   ├── daemon/               # HTTP SSE 服务
+│   ├── deepseek/             # OpenAI 兼容客户端
+│   ├── hook/                 # Hooks 系统
+│   ├── llm/                  # LLM 类型与接口
+│   ├── lsp/                  # LSP 客户端
+│   ├── mcp/                  # MCP 客户端
+│   ├── memory/               # 持久记忆
+│   ├── permission/           # 权限审批
+│   ├── provider/             # Provider 工厂
+│   ├── semantic/             # tree-sitter 符号分析
+│   ├── session/              # 会话持久化
+│   ├── setup/                # 首次启动向导
+│   ├── skill/                # Skills 系统
+│   ├── tool/                 # 工具注册与执行
+│   ├── tui/                  # Bubble Tea TUI
+│   └── web/                  # web_search / web_fetch
+├── packages/npm/             # npm 分发（@opentmd/cli）
+├── extensions/vscode-opentmd/ # VS Code 扩展
+├── docker/                   # Docker 镜像
+├── scripts/                  # install / build / deploy / uninstall
+├── docs/                     # 文档中心
+│   ├── user-guide/           # 用户指南
+│   ├── architecture/         # 架构设计
+│   ├── development/          # 开发指南
+│   └── atomcode/             # AtomCode 参考实现
+├── opentmd                   # 仓库内快捷启动脚本
+├── go.mod
+└── LICENSE
+</code></pre>
+<h2>依赖关系</h2>
+<pre><code>cmd/opentmd
+  └── internal/agent
+        ├── internal/tool ── internal/{fileio,shell,grep,glob,lsp,mcp,skill,...}
+        ├── internal/session
+        ├── internal/memory
+        ├── internal/compaction
+        ├── internal/hook
+        └── internal/provider ── internal/deepseek
+</code></pre>
+<h2>脚本说明</h2>
+<table>
+<thead>
+<tr>
+<th>脚本</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>scripts/install.sh</code></td>
+<td>curl / 本地安装</td>
+</tr>
+<tr>
+<td><code>scripts/uninstall.sh</code></td>
+<td>分组卸载</td>
+</tr>
+<tr>
+<td><code>scripts/build.sh</code></td>
+<td>编译与交叉发布</td>
+</tr>
+<tr>
+<td><code>scripts/deploy-local.sh</code></td>
+<td>本地部署到 PATH</td>
+</tr>
+<tr>
+<td><code>scripts/run-local.sh</code></td>
+<td>仓库内 <code>opentmd</code> 启动</td>
+</tr>
+<tr>
+<td><code>packages/npm/scripts/build.sh</code></td>
+<td>npm 平台包发布</td>
+</tr>
+</tbody></table>
+<h2>配置与数据目录</h2>
+<p><code>~/.opentmd/</code> 由 <code>config.Ensure()</code> 自动创建：</p>
+<pre><code>~/.opentmd/
+├── config.toml       # 主配置
+├── mcp.json          # MCP 服务器
+├── hooks.json        # Hooks
+├── memory.md         # 全局记忆
+├── sessions/         # 会话 JSON
+├── skills/           # Skills 模板
+└── plugins/          # 插件目录
+</code></pre>
+</main>
+</div>
+<footer class="dfoot">
+  <span>© 2026 OpenTMD · MIT</span>
+  <a href="https://github.com/opentmd/opentmd-cli/issues" target="_blank" rel="noopener">报告问题</a>
+</footer>
+<div class="search-modal" id="searchModal" aria-hidden="true">
+  <div class="search-modal-bg"></div>
+  <div class="search-panel">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off">
+    <div id="searchResults" class="search-results"></div>
+  </div>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>卸载指南 · OpenTMD 文档</title>
+<meta name="description" content="卸载指南 — OpenTMD 文档">
+<link rel="canonical" href="https://www.opentmd.com/zh/uninstall.html">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<link rel="stylesheet" href="../assets/docs.css">
+<script>(function(){try{if(localStorage.getItem('opentmd_theme')==='light')document.documentElement.classList.add('light')}catch(e){}})();</script>
+</head>
+<body data-page="uninstall">
+<header class="dhdr" id="dhdr">
+  <a class="dhdr-logo" href="./index.html">
+    <span class="dhdr-mark">⚡</span>
+    <span>OpenTMD</span>
+    <span class="dhdr-badge">DOCS</span>
+  </a>
+  <div class="dhdr-right">
+    <button class="search-trigger" data-open-search aria-label="搜索文档">
+      <span>搜索…</span><span class="kbd">⌘K</span>
+    </button>
+    <button class="icon-btn" id="themeBtn" aria-label="切换主题"></button>
+    <a class="dhdr-link" href="https://github.com/opentmd/opentmd-cli" target="_blank" rel="noopener">GitHub →</a>
+    <button class="icon-btn sb-toggle" id="sbToggle" aria-label="目录">☰</button>
+  </div>
+</header>
+<div class="dlayout">
+  <aside class="dside" id="dside"><div class="dside-group"><div class="dside-group-t">用户指南</div><a class="dside-link" href="./index.html" data-slug="index">文档首页</a>
+<a class="dside-link" href="./installation.html" data-slug="installation">安装指南</a>
+<a class="dside-link active" href="./uninstall.html" data-slug="uninstall" aria-current="page">卸载指南</a>
+<a class="dside-link" href="./usage.html" data-slug="usage">使用指南</a>
+<a class="dside-link" href="./commands.html" data-slug="commands">命令参考</a>
+<a class="dside-link" href="./configuration.html" data-slug="configuration">配置指南</a></div>
+<div class="dside-group"><div class="dside-group-t">架构设计</div><a class="dside-link" href="./overview.html" data-slug="overview">架构概览</a>
+<a class="dside-link" href="./agent.html" data-slug="agent">Agent 编排</a>
+<a class="dside-link" href="./config.html" data-slug="config">配置系统</a>
+<a class="dside-link" href="./provider.html" data-slug="provider">Provider</a>
+<a class="dside-link" href="./tools.html" data-slug="tools">工具系统</a>
+<a class="dside-link" href="./tui.html" data-slug="tui">TUI 界面</a>
+<a class="dside-link" href="./session.html" data-slug="session">会话管理</a>
+<a class="dside-link" href="./memory.html" data-slug="memory">持久记忆</a>
+<a class="dside-link" href="./compaction.html" data-slug="compaction">对话压缩</a>
+<a class="dside-link" href="./hooks.html" data-slug="hooks">Hooks</a>
+<a class="dside-link" href="./permission.html" data-slug="permission">权限模型</a>
+<a class="dside-link" href="./mcp.html" data-slug="mcp">MCP</a>
+<a class="dside-link" href="./lsp.html" data-slug="lsp">LSP</a>
+<a class="dside-link" href="./daemon.html" data-slug="daemon">Daemon</a>
+<a class="dside-link" href="./semantic.html" data-slug="semantic">语义分析</a>
+<a class="dside-link" href="./shell-exec.html" data-slug="shell-exec">Shell 执行</a>
+<a class="dside-link" href="./fileio.html" data-slug="fileio">文件 I/O</a>
+<a class="dside-link" href="./setup-wizard.html" data-slug="setup-wizard">设置向导</a></div>
+<div class="dside-group"><div class="dside-group-t">开发指南</div><a class="dside-link" href="./project-structure.html" data-slug="project-structure">项目结构</a>
+<a class="dside-link" href="./build.html" data-slug="build">构建指南</a>
+<a class="dside-link" href="./release.html" data-slug="release">发布指南</a>
+<a class="dside-link" href="./testing.html" data-slug="testing">测试指南</a></div></aside>
+  <main class="dmain prose-docs"><h1>卸载指南</h1>
+<h2>curl / 脚本安装的用户</h2>
+<pre><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/opentmd/opentmd-cli/master/scripts/uninstall.sh | bash
+</code></pre>
+<p>卸载脚本按三组资源分类处理：</p>
+<table>
+<thead>
+<tr>
+<th>分组</th>
+<th>内容</th>
+<th>默认行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>G1 — 二进制</strong></td>
+<td><code>opentmd</code> 可执行文件、shell rc PATH 行、遗留 <code>tmd</code> 软链</td>
+<td>删除</td>
+</tr>
+<tr>
+<td><strong>G2 — credentials</strong></td>
+<td><code>config.toml</code>、<code>mcp.json</code>、<code>hooks.json</code></td>
+<td>保留（删除前自动备份）</td>
+</tr>
+<tr>
+<td><strong>G3 — 状态</strong></td>
+<td><code>sessions/</code>、<code>skills/</code>、<code>memory.md</code> 等</td>
+<td>删除</td>
+</tr>
+</tbody></table>
+<h3>非交互标志</h3>
+<table>
+<thead>
+<tr>
+<th>标志</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>--yes</code></td>
+<td>跳过交互（G1=yes, G2=no, G3=yes）</td>
+</tr>
+<tr>
+<td><code>--purge</code></td>
+<td>删除全部数据（含 credentials）</td>
+</tr>
+<tr>
+<td><code>--keep-data</code></td>
+<td>仅删除二进制与 PATH 配置</td>
+</tr>
+<tr>
+<td><code>--dry-run</code></td>
+<td>仅显示计划，不执行</td>
+</tr>
+</tbody></table>
+<p>示例：</p>
+<pre><code class="language-bash"># 仅删除二进制，保留所有配置和数据
+./scripts/uninstall.sh --keep-data --yes
+
+# 完全清除
+./scripts/uninstall.sh --purge --yes
+
+# 预览将删除的内容
+./scripts/uninstall.sh --dry-run
+</code></pre>
+<h3>shell rc 回滚</h3>
+<p>若安装时写入了 PATH，卸载脚本会自动删除 <code># Added by opentmd-cli installer</code> 标记行，并备份原文件为 <code>~/.bashrc.opentmd-uninstall.bak</code>。</p>
+<h2>npm 安装的用户</h2>
+<pre><code class="language-bash">npm uninstall -g @opentmd/cli
+</code></pre>
+<p>npm 卸载仅移除 CLI 二进制与 Node shim，<strong>不会</strong>删除 <code>~/.opentmd/</code> 配置目录。如需清除配置，请额外运行卸载脚本：</p>
+<pre><code class="language-bash">curl -fsSL .../uninstall.sh | bash -s -- --purge --yes
+</code></pre>
+<h2>手动卸载</h2>
+<pre><code class="language-bash">rm -f ~/.local/bin/opentmd   # 或 /usr/local/bin/opentmd
+rm -f ~/.local/bin/tmd       # 遗留短名软链（如有）
+rm -rf ~/.opentmd            # 可选：删除全部配置（谨慎）
+</code></pre>
+</main>
+</div>
+<footer class="dfoot">
+  <span>© 2026 OpenTMD · MIT</span>
+  <a href="https://github.com/opentmd/opentmd-cli/issues" target="_blank" rel="noopener">报告问题</a>
+</footer>
+<div class="search-modal" id="searchModal" aria-hidden="true">
+  <div class="search-modal-bg"></div>
+  <div class="search-panel">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off">
+    <div id="searchResults" class="search-results"></div>
+  </div>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>
