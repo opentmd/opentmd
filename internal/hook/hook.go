@@ -24,6 +24,10 @@ const (
 	PostToolUse      Event = "PostToolUse"
 	UserPromptSubmit Event = "UserPromptSubmit"
 	SessionStart     Event = "SessionStart"
+	Stop             Event = "Stop"
+	SubagentStop     Event = "SubagentStop"
+	PreCompact       Event = "PreCompact"
+	Notification     Event = "Notification"
 )
 
 type Entry struct {
@@ -122,6 +126,14 @@ func normalizeEvent(s string) Event {
 		return UserPromptSubmit
 	case "sessionstart", "session":
 		return SessionStart
+	case "stop":
+		return Stop
+	case "subagentstop":
+		return SubagentStop
+	case "precompact":
+		return PreCompact
+	case "notification":
+		return Notification
 	}
 	return ""
 }
@@ -135,10 +147,18 @@ type ccPayload struct {
 	ToolResponse  any            `json:"tool_response,omitempty"`
 	Prompt        string         `json:"prompt,omitempty"`
 	Cwd           string         `json:"cwd,omitempty"`
+
+	StopHookActive    bool   `json:"stop_hook_active,omitempty"`
+	LastMessage       string `json:"last_assistant_message,omitempty"`
+	Trigger           string `json:"trigger,omitempty"`
+	CustomInstruction string `json:"custom_instructions,omitempty"`
+	Message           string `json:"message,omitempty"`
+	NotificationType  string `json:"notification_type,omitempty"`
 }
 
 type ccOutput struct {
 	Action             string `json:"action"`
+	Decision           string `json:"decision"`
 	Reason             string `json:"reason"`
 	Args               string `json:"args"`
 	Prompt             string `json:"prompt"`
@@ -264,6 +284,94 @@ func (e *Executor) RunUserPrompt(ctx context.Context, prompt string) (string, bo
 		}
 	}
 	return prompt, true
+}
+
+// RunStop runs Stop / SubagentStop hooks after the agent finished a turn. It
+// reports block=true with a reason when a hook wants the agent to keep going.
+// When active is true (a previous block already continued this turn) blocks are
+// ignored so a hook cannot loop the agent forever.
+func (e *Executor) RunStop(ctx context.Context, ev Event, lastMessage string, active bool) (reason string, block bool) {
+	if e == nil {
+		return "", false
+	}
+	for _, h := range e.entries {
+		if h.Event != ev {
+			continue
+		}
+		stdin, _ := json.Marshal(ccPayload{
+			HookEventName:  string(ev),
+			Cwd:            e.workDir,
+			StopHookActive: active,
+			LastMessage:    lastMessage,
+		})
+		out, err := e.run(ctx, h, map[string]string{"OPENTMD_HOOK_EVENT": string(ev)}, string(stdin))
+		if err != nil {
+			if code, output, ok := exitStatus(err); ok && code == 2 && deliberateExit2(output) && !active {
+				return firstLine(output), true
+			}
+			continue
+		}
+		resp, ok := parseHookOutput(out)
+		if !ok || active {
+			continue
+		}
+		if strings.EqualFold(resp.Decision, "block") || strings.EqualFold(resp.Action, "block") {
+			if resp.Reason == "" {
+				resp.Reason = "blocked by hook"
+			}
+			return resp.Reason, true
+		}
+	}
+	return "", false
+}
+
+// RunPreCompact runs PreCompact hooks and returns any additionalContext they
+// emit, to be used as extra focus for the summary.
+func (e *Executor) RunPreCompact(ctx context.Context, trigger, focus string) string {
+	if e == nil {
+		return ""
+	}
+	var extras []string
+	for _, h := range e.entries {
+		if h.Event != PreCompact {
+			continue
+		}
+		stdin, _ := json.Marshal(ccPayload{
+			HookEventName:     string(PreCompact),
+			Cwd:               e.workDir,
+			Trigger:           trigger,
+			CustomInstruction: focus,
+		})
+		out, err := e.run(ctx, h, map[string]string{"OPENTMD_HOOK_EVENT": string(PreCompact)}, string(stdin))
+		if err != nil {
+			continue
+		}
+		if resp, ok := parseHookOutput(out); ok {
+			if extra := strings.TrimSpace(resp.HookSpecificOutput.AdditionalContext); extra != "" {
+				extras = append(extras, extra)
+			}
+		}
+	}
+	return strings.Join(extras, "\n")
+}
+
+// RunNotification runs Notification hooks. They are informational only.
+func (e *Executor) RunNotification(ctx context.Context, kind, message string) {
+	if e == nil {
+		return
+	}
+	for _, h := range e.entries {
+		if h.Event != Notification || !match(h.Matcher, kind) {
+			continue
+		}
+		stdin, _ := json.Marshal(ccPayload{
+			HookEventName:    string(Notification),
+			Cwd:              e.workDir,
+			Message:          message,
+			NotificationType: kind,
+		})
+		_, _ = e.run(ctx, h, map[string]string{"OPENTMD_HOOK_EVENT": string(Notification)}, string(stdin))
+	}
 }
 
 func parseHookOutput(out string) (ccOutput, bool) {

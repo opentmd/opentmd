@@ -39,6 +39,8 @@ type Options struct {
 }
 
 type Agent struct {
+	autoCompactSkipMsgs int
+
 	cfg     *config.Config
 	prov    llm.Provider
 	session *session.Store
@@ -201,6 +203,8 @@ func (a *Agent) ChatTurn(ctx context.Context, userInput string, onChunk StreamHa
 		}
 	}
 
+	a.maybeAutoCompact(ctx, onStatus)
+
 	history := a.session.ProviderMessages()
 	messages := append([]llm.Message{}, history...)
 	messages = append(messages, llm.Message{Role: llm.RoleUser, Content: userInput})
@@ -246,6 +250,7 @@ func (a *Agent) runLoop(ctx context.Context, messages []llm.Message, onChunk Str
 
 	guard := newLoopGuardN(a.cfg.Agent.RepeatStopRounds)
 	var steered []string
+	stopActive := false
 
 	for i := 0; !budget.exhausted(i); i++ {
 		if err := ctx.Err(); err != nil {
@@ -279,6 +284,14 @@ func (a *Agent) runLoop(ctx context.Context, messages []llm.Message, onChunk Str
 			continue
 		}
 
+		if reason, block := a.hooks.RunStop(ctx, hook.Stop, resp.Content, stopActive); block {
+			stopActive = true
+			full = append(full,
+				llm.Message{Role: llm.RoleAssistant, Content: resp.Content},
+				llm.Message{Role: llm.RoleUser, Content: "[Stop hook] " + reason},
+			)
+			continue
+		}
 		return TurnResult{Content: resp.Content, StopReason: StopReasonComplete, Steered: steered}
 	}
 	err := fmt.Errorf("agent exceeded max iterations (%d)", budget.limit())

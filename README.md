@@ -29,6 +29,7 @@ npm install -g @opentmd/cli
 ```bash
 opentmd login
 cd your-project && opentmd
+opentmd init             # 生成 OPENTMD.md 项目指令草稿（已存在则拒绝，--force 仅覆盖 OPENTMD.md）
 opentmd upgrade          # 自动升级到最新版（--check 仅检查）
 ```
 
@@ -137,6 +138,7 @@ npm uninstall -g @opentmd/cli   # npm 用户
 | `/mode [plan\|ask\|edits\|auto]` `/whoami` `/language` `/theme` | 模式、身份、语言、主题 |
 | `/showinject` `/raw` `/read` `/view` `/paste` `/transcript` | 系统提示 / 原始消息 / 文件查看 / 导出 |
 | `/toolbox` `/spec` `/plugin` `/import` `/team` | 工具开关 / Spec / 插件 / 迁移 / 多 Agent 并行 |
+| `/init` | 生成 `OPENTMD.md` 草稿（不覆盖已有指令文件） |
 | `/schedule` `/worktree` `/webui` `/browser` `/proxy` `/openrouter` | 定时任务 / 并行分支 / HTTP 服务 / 代理 |
 | `/followup` `/cancel-all` `/guide` `/welcome` `/onboarding` | 后续指令 / 全部取消 / 指南 / 环境检查 |
 | `/patch` `/upgrade` `/logout` `/errors` | 查看 diff / 升级 / 清除 Key / 工具详情 |

@@ -76,6 +76,7 @@ var slashCommands = []slashEntry{
 	{Name: "/new", Desc: "同 /session，开始新会话"},
 	{Name: "/usage", Desc: "同 /cost"},
 	{Name: "/compact", Args: "[focus]", Desc: "压缩对话历史"},
+	{Name: "/init", Args: "[--force]", Desc: "生成 OPENTMD.md 项目指令草稿"},
 	{Name: "/whoami", Desc: "显示当前身份与配置摘要"},
 	{Name: "/mode", Args: "[plan|ask|edits|auto]", Desc: "查看 / 切换工作模式"},
 	{Name: "/theme", Args: "[dark|light]", Desc: "切换界面主题"},

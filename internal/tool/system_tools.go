@@ -70,6 +70,7 @@ func (r *Runtime) describeSelf(_ context.Context, args json.RawMessage) (string,
 	}
 	fmt.Fprintf(&sb, "- permission mode: %s\n", permissionModeLabel(r))
 	fmt.Fprintf(&sb, "- plan mode: %t\n", r.planMode)
+	fmt.Fprintf(&sb, "- bash sandbox: %s\n", r.sandboxLabel())
 	fmt.Fprintf(&sb, "- hooks: %t, mcp: %t, code graph: %t\n", r.hooks != nil, r.mcp != nil, r.graph != nil)
 
 	var names []string
@@ -194,4 +195,14 @@ func (r *Runtime) openFile(_ context.Context, args json.RawMessage) (string, err
 	}
 	go func() { _ = cmd.Wait() }()
 	return fmt.Sprintf("opened %s", target), nil
+}
+
+func (r *Runtime) sandboxLabel() string {
+	switch {
+	case r.sandboxErr != nil:
+		return "enabled but unavailable (bash fails closed)"
+	case r.sandbox != nil:
+		return r.sandbox.Describe()
+	}
+	return "off"
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/opentmd/opentmd-cli/internal/migrate"
 	"github.com/opentmd/opentmd-cli/internal/pathutil"
 	"github.com/opentmd/opentmd-cli/internal/plugin"
+	"github.com/opentmd/opentmd-cli/internal/project"
 	"github.com/opentmd/opentmd-cli/internal/schedule"
 	"github.com/opentmd/opentmd-cli/internal/shell"
 	"github.com/opentmd/opentmd-cli/internal/spec"
@@ -44,6 +45,15 @@ const (
 // command was recognised.
 func (m *Model) handleExtraSlash(cmd string, args []string, raw string) (bool, tea.Model, tea.Cmd) {
 	switch cmd {
+	case "/init":
+		force := len(args) > 0 && args[0] == "--force"
+		if path, err := project.Init(m.agent.WorkDir(), force); err != nil {
+			m.appendSystem("✗ " + err.Error())
+		} else {
+			m.appendSystem("✓ 已生成 " + path + "（草稿，请补充；下一轮对话起生效）")
+		}
+		m.refreshViewport()
+
 	case "/whoami":
 		m.appendSystem(m.agent.Identity())
 		m.refreshViewport()

@@ -48,7 +48,20 @@ type Config struct {
 	Agent struct {
 		MaxIterations    int `toml:"max_iterations"`
 		RepeatStopRounds int `toml:"repeat_stop_rounds"` // identical tool calls before the loop guard hard-stops (default 6)
+		// AutoCompact compacts the session before a turn once its estimated size
+		// reaches AutoCompactThreshold of the model's context window.
+		AutoCompact          bool    `toml:"auto_compact"`
+		AutoCompactThreshold float64 `toml:"auto_compact_threshold"`
 	} `toml:"agent"`
+
+	// Sandbox confines agent-initiated bash commands (bubblewrap, Linux).
+	// When enabled but unavailable, commands fail closed.
+	Sandbox struct {
+		Enabled       bool     `toml:"enabled"`
+		Mode          string   `toml:"mode"` // workspace-write | read-only
+		Network       bool     `toml:"network"`
+		ExtraWritable []string `toml:"extra_writable"`
+	} `toml:"sandbox"`
 
 	// Permissions holds allow/deny rules such as "bash(git status*)".
 	Permissions struct {
@@ -216,6 +229,8 @@ func DefaultConfig() *Config {
 	cfg.TUI.Theme = DefaultTheme
 	cfg.TUI.Stream = true
 	cfg.Agent.MaxIterations = 0 // 0 = unbounded (aligned with AtomCode turn max_rounds)
+	cfg.Agent.AutoCompact = true
+	cfg.Agent.AutoCompactThreshold = 0.85
 	cfg.Setup.Completed = false
 	cfg.LSP = defaultLSPConfig()
 	return cfg
@@ -296,6 +311,9 @@ func Load() (*Config, error) {
 	// max_iterations: 0 = unbounded; negative values are treated as unbounded.
 	if cfg.Agent.MaxIterations < 0 {
 		cfg.Agent.MaxIterations = 0
+	}
+	if t := cfg.Agent.AutoCompactThreshold; t <= 0 || t > 1 {
+		cfg.Agent.AutoCompactThreshold = 0.85
 	}
 	cfg.LSP.Normalize()
 	ApplyProxy(cfg)

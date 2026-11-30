@@ -83,6 +83,14 @@ func NewRuntime(workDir string, opts Options) (*Runtime, error) {
 		opts:       opts,
 	}
 	r.Registry.init(workDir)
+	if c := opts.Config; c != nil {
+		if c.Sandbox.Enabled {
+			r.sandbox, r.sandboxErr = shell.NewSandbox(shell.SandboxPolicy{
+				Mode: c.Sandbox.Mode, Network: c.Sandbox.Network,
+				WorkDir: workDir, ExtraWritable: c.Sandbox.ExtraWritable,
+			})
+		}
+	}
 	if opts.Config != nil {
 		r.perm.SetRules(permission.Rules{Allow: opts.Config.Permissions.Allow, Deny: opts.Config.Permissions.Deny})
 	}

@@ -3,6 +3,8 @@
 > `docs/` 下唯一的任务与进度清单。原 `tasks/ai-dev-backlog.md` 已并入本文件；
 > `tasks/Task01.md`、`tasks/Task02.md` 已移除（前者是立项提示，后者由对外安装指南覆盖）。
 >
+> 对标 Claude Code 的差距评估见 [gap/](gap/README.md)。
+>
 > 依据 [AtomCode 源码解读](atomcode/README.md) 与 AtomCode 源码做的差距分析。每个任务要求：
 > 代码 + 测试 + 文档同步（README / `../opentmd-docs` / `.github/copilot-instructions.md`），
 > `go build ./... && go test ./...` 通过后才算完成。
@@ -90,7 +92,7 @@
 | ✅ 事件日志式会话存储 | `<id>.events` 追加日志 + `<id>.index` 原子提交；压缩/回退写 `replace` 事件；旧 JSON 惰性迁移；撕裂尾行修复 |
 | ✅ WebUI / `/app` 浏览器工作台 | `/webui` 在 TUI 内启动 daemon 并内嵌单页工作台（SSE 聊天、`approval_id` 审批弹窗、`stop_reason`、LSP 行）；`/browser` 打开 | `internal/webui`、`internal/daemon` |
 | ✅ 遥测（可选、默认关） | `internal/telemetry`：默认关、`DO_NOT_TRACK` 优先、序列化前脱敏、NDJSON 队列与上传语义；`opentmd telemetry status/enable/disable/dump/clear/upload` |
-| ⬜ DAP 调试接线 | `internal/dap` 已实现帧编解码与请求/事件关联，但**未注册 `debug` 工具、无导入方、无测试**；接线需同时归类权限（需审批、plan 下禁用）并补 `opentmd-docs/architecture/dap.md` 之外的 user-guide 说明 |
+| ⬜ DAP 调试接线 | `internal/dap` 已实现帧编解码与请求/事件关联，但**未注册 `debug` 工具、无导入方**（仅有 `client_test.go` 的回环单测）；接线需同时归类权限（需审批、plan 下禁用）并补 `opentmd-docs/architecture/dap.md` 之外的 user-guide 说明 |
 | ⬜ `/quality waive` | 目前只有 `internal/quality` 的检查与证据展示，规则豁免（`waive`）未做 |
 | ⬜ `/team` 之外的子 Agent 组合 | 子 Agent 单层、只读；「team 定义 + 角色分工」未做 |
 

@@ -10,6 +10,11 @@
 
 ### Added
 
+- 沙箱：可选 `[sandbox]` 配置（`enabled`/`mode=workspace-write|read-only`/`network`/`extra_writable`），启用后 agent 发起的 `bash`/`run_shell`/`bash_start` 经 bubblewrap 运行（只读根、可写工作区、`/tmp` tmpfs、默认断网、屏蔽 `~/.ssh` `~/.aws` `~/.gnupg` `~/.kube`）；后端不可用时失败关闭并给出提示；用户 TUI `!` 命令不受影响；仅 Linux，macOS/Windows 暂未实现
+- 权限：bash 凭据外泄闸——同一命令同时出现凭据来源（`~/.ssh`、`~/.aws`、`.env`、`id_rsa`、`$*TOKEN/SECRET/PASSWORD*`、`env`/`printenv`）与网络汇点（`curl`/`wget`/`nc`/`scp`/`ssh`/`git push`/`/dev/tcp`/python requests）时升级为 `RequireApprovalAlways`，会话授权不可绕过；词法启发式，尽力而为
+- 自动压缩：`[agent] auto_compact`（默认开）与 `auto_compact_threshold`（默认 0.85）；回合开始前若会话估算 token 达到已知模型窗口的阈值则自动 `/compact`，并通过状态行提示；失败/无收益不影响回合且在历史增长 6 条前不重试；未知模型不触发；`PreCompact` hook 以 `trigger=auto` 触发
+- Hooks 新增 CC 协议事件 `Stop`、`SubagentStop`（可阻断并让 agent 继续一轮，同回合最多一次）、`PreCompact`（`additionalContext` 并入摘要重点）、`Notification`（审批请求时通知，不可阻断）
+- `opentmd init` / `/init`：扫描仓库（栈、构建/测试命令、目录、`scripts/*.sh`）生成 `OPENTMD.md` 草稿；已存在任一项目指令文件时拒绝，`--force` 仅覆盖 `OPENTMD.md`
 - `scripts/dev/ut.sh --report [dir]`：基于 `go test -json` 生成测试报告（`summary.md` 汇总/失败详情/分包覆盖率/最慢用例、JUnit `junit.xml`、`coverage.html`），失败时仍出报告并保留退出码
 - daemon `POST /chat` SSE 新增 `tool_call`（id/name/arguments）与 `tool_result`（id/name/output≤8000 字节/is_error）事件（`Agent.SetToolEventHandler`），原有事件不变
 - VS Code 扩展：工具调用卡片（图标、可点击路径、耗时、参数/输出、edit_file diff）、聊天内联权限审批、编辑器上下文 chip、欢迎页快捷提示

@@ -1,0 +1,1 @@
+../../tests/internal/project/initdoc_test.go

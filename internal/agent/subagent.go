@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/opentmd/opentmd-cli/internal/agentdef"
+	"github.com/opentmd/opentmd-cli/internal/hook"
 	"github.com/opentmd/opentmd-cli/internal/llm"
 )
 
@@ -130,6 +131,7 @@ func (a *Agent) runIsolated(ctx context.Context, prompt, system, model string, d
 		{Role: llm.RoleSystem, Content: system + "\nWorking directory: " + a.tools.WorkDir()},
 		{Role: llm.RoleUser, Content: prompt},
 	}
+	stopActive := false
 	for round := 0; round < subAgentMaxRounds; round++ {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
@@ -141,6 +143,14 @@ func (a *Agent) runIsolated(ctx context.Context, prompt, system, model string, d
 		}
 		a.addUsage(resp.Usage)
 		if len(resp.ToolCalls) == 0 {
+			if reason, block := a.hooks.RunStop(ctx, hook.SubagentStop, resp.Content, stopActive); block {
+				stopActive = true
+				msgs = append(msgs,
+					llm.Message{Role: llm.RoleAssistant, Content: resp.Content},
+					llm.Message{Role: llm.RoleUser, Content: "[SubagentStop hook] " + reason},
+				)
+				continue
+			}
 			return strings.TrimSpace(resp.Content), nil
 		}
 		msgs = append(msgs, llm.Message{Role: llm.RoleAssistant, Content: resp.Content, ToolCalls: resp.ToolCalls})

@@ -27,6 +27,11 @@ type Result struct {
 }
 
 func Run(ctx context.Context, command string, workDir string, timeout time.Duration, maxOutput int) (*Result, error) {
+	return RunSandboxed(ctx, nil, command, workDir, timeout, maxOutput)
+}
+
+// RunSandboxed is Run with an optional sandbox (nil = unrestricted).
+func RunSandboxed(ctx context.Context, sb *Sandbox, command string, workDir string, timeout time.Duration, maxOutput int) (*Result, error) {
 	command = strings.TrimSpace(command)
 	if command == "" {
 		return nil, fmt.Errorf("command is empty")
@@ -42,7 +47,7 @@ func Run(ctx context.Context, command string, workDir string, timeout time.Durat
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := CommandContext(ctx, command)
+	cmd := sb.commandContext(ctx, command)
 	if workDir != "" {
 		cmd.Dir = workDir
 	}

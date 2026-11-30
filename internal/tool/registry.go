@@ -30,6 +30,8 @@ type Registry struct {
 	disabled    map[string]bool
 	offPatterns []string
 	beforeWrite func(path string) error
+	sandbox     *shell.Sandbox
+	sandboxErr  error // non-nil: sandbox enabled but unavailable (fail closed)
 }
 
 // defaultParallelSafe lists tools that only read state and can run
@@ -582,7 +584,10 @@ func (r *Registry) bash(ctx context.Context, args json.RawMessage) (string, erro
 	if err != nil {
 		return "", err
 	}
-	res, err := shell.Run(ctx, a.Command, r.workDir, bashTimeout(a.TimeoutSec), shell.DefaultMaxOutput)
+	if r.sandboxErr != nil {
+		return "", r.sandboxErr
+	}
+	res, err := shell.RunSandboxed(ctx, r.sandbox, a.Command, r.workDir, bashTimeout(a.TimeoutSec), shell.DefaultMaxOutput)
 	if err != nil {
 		return "", err
 	}

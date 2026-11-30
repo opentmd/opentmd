@@ -13,6 +13,7 @@ import (
 
 	"github.com/opentmd/opentmd-cli/internal/compaction"
 	"github.com/opentmd/opentmd-cli/internal/config"
+	"github.com/opentmd/opentmd-cli/internal/hook"
 	"github.com/opentmd/opentmd-cli/internal/llm"
 	"github.com/opentmd/opentmd-cli/internal/memory"
 	"github.com/opentmd/opentmd-cli/internal/permission"
@@ -736,5 +737,97 @@ func TestRunTeam(t *testing.T) {
 	_, reports, _ = a.RunTeam(context.Background(), "x", nil, nil)
 	if len(reports) != 3 {
 		t.Fatalf("all-agents reports = %d", len(reports))
+	}
+}
+
+func TestStopHookContinuesTurnOnce(t *testing.T) {
+	prov := &turnProvider{steps: []turnStep{replyStep("first"), replyStep("second")}}
+	a, dir := newLoopAgent(t, prov)
+	mustWrite(t, filepath.Join(dir, ".opentmd", "hooks.json"),
+		`{"hooks":{"s":{"event":"Stop","command":"echo '{\"decision\":\"block\",\"reason\":\"add tests\"}'"}}}`)
+	a.hooks, _ = hook.Load(dir)
+
+	res, err := a.ChatTurn(context.Background(), "do it", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Content != "second" {
+		t.Fatalf("content = %q, want second (hook may block only once)", res.Content)
+	}
+	reqs := prov.requests()
+	if len(reqs) != 2 || !hasMessage(reqs[1].Messages, llm.RoleUser, "[Stop hook] add tests") {
+		t.Fatalf("second request missing hook reason: %+v", reqs)
+	}
+}
+
+func fillSession(t *testing.T, a *Agent, pairs, size int) {
+	t.Helper()
+	for i := 0; i < pairs; i++ {
+		if err := a.session.AddMessage(llm.RoleUser, strings.Repeat("q", size)); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.session.AddMessage(llm.RoleAssistant, strings.Repeat("a", size)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestAutoCompactBeforeTurnWhenOverThreshold(t *testing.T) {
+	prov := &turnProvider{steps: []turnStep{replyStep("short summary"), replyStep("ok")}}
+	a, _ := newLoopAgent(t, prov)
+	a.cfg.Default.Model = "mistral-test" // known 32k window
+	fillSession(t, a, 12, 8000)          // ~48k tokens
+
+	var statuses []string
+	res, err := a.ChatTurn(context.Background(), "next", nil, func(s string) { statuses = append(statuses, s) })
+	if err != nil || res.Content != "ok" {
+		t.Fatalf("res=%+v err=%v", res, err)
+	}
+	joined := strings.Join(statuses, "\n")
+	if !strings.Contains(joined, "自动压缩") || !strings.Contains(joined, "已压缩") {
+		t.Fatalf("statuses = %q", joined)
+	}
+	if n := len(prov.requests()); n != 2 {
+		t.Fatalf("provider calls = %d, want summary + turn", n)
+	}
+}
+
+func TestAutoCompactSkippedWhenDisabledOrUnknownModel(t *testing.T) {
+	for name, setup := range map[string]func(*Agent){
+		"disabled": func(a *Agent) { a.cfg.Agent.AutoCompact = false },
+		"unknown":  func(a *Agent) { a.cfg.Default.Model = "totally-custom" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			prov := &turnProvider{steps: []turnStep{replyStep("ok")}}
+			a, _ := newLoopAgent(t, prov)
+			a.cfg.Default.Model = "mistral-test"
+			setup(a)
+			fillSession(t, a, 12, 8000)
+			if _, err := a.ChatTurn(context.Background(), "next", nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			if n := len(prov.requests()); n != 1 {
+				t.Fatalf("provider calls = %d, want 1 (no compaction)", n)
+			}
+		})
+	}
+}
+
+func TestAutoCompactSummarizerFailureDoesNotFailTurn(t *testing.T) {
+	prov := &turnProvider{fallback: replyStep("same")}
+	prov.steps = []turnStep{
+		func(llm.ChatRequest) (*llm.ChatResponse, error) { return nil, errors.New("boom") },
+	}
+	a, _ := newLoopAgent(t, prov)
+	a.cfg.Default.Model = "mistral-test"
+	fillSession(t, a, 12, 8000)
+	first := a.session.ProviderMessages()[0].Content
+
+	res, err := a.ChatTurn(context.Background(), "next", nil, nil)
+	if err != nil || res.Content != "same" {
+		t.Fatalf("turn must survive summarizer failure: res=%+v err=%v", res, err)
+	}
+	if !hasMessage(a.session.ProviderMessages(), llm.RoleUser, first) {
+		t.Fatal("first user message must be preserved")
 	}
 }

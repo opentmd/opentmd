@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -49,7 +50,13 @@ func (j *Job) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// Start launches command unrestricted.
 func (m *JobManager) Start(command, workDir string) (*Job, error) {
+	return m.StartSandboxed(nil, command, workDir)
+}
+
+// StartSandboxed launches command, wrapped in sb when non-nil.
+func (m *JobManager) StartSandboxed(sb *Sandbox, command, workDir string) (*Job, error) {
 	command = strings.TrimSpace(command)
 	if command == "" {
 		return nil, fmt.Errorf("command is empty")
@@ -72,7 +79,7 @@ func (m *JobManager) Start(command, workDir string) (*Job, error) {
 	m.jobs[j.ID] = j
 	m.mu.Unlock()
 
-	cmd := Command(command)
+	cmd := sb.commandContext(context.Background(), command)
 	cmd.Dir = workDir
 	cmd.Stdout, cmd.Stderr = j, j
 	setProcessGroup(cmd)

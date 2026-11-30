@@ -88,6 +88,9 @@ func Classify(tool, args, workDir string) (Level, string) {
 		if isDangerousShell(cmd) {
 			return RequireApprovalAlways, "dangerous shell command"
 		}
+		if credentialExfil(cmd) {
+			return RequireApprovalAlways, "possible credential exfiltration (credential source + network sink)"
+		}
 		return RequireApproval, "shell execution"
 	default:
 		return AutoApprove, ""

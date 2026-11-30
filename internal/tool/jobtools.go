@@ -35,7 +35,10 @@ func (r *Runtime) bashStart(_ context.Context, args json.RawMessage) (string, er
 	if err != nil {
 		return "", err
 	}
-	j, err := r.jobs.Start(a.Command, r.WorkDir())
+	if r.sandboxErr != nil {
+		return "", r.sandboxErr
+	}
+	j, err := r.jobs.StartSandboxed(r.sandbox, a.Command, r.WorkDir())
 	if err != nil {
 		return "", err
 	}

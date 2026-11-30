@@ -774,6 +774,7 @@ func (m *Model) handleSlash(input string) (tea.Model, tea.Cmd) {
 			"  /team [@agent,...] <prompt> 多个子 Agent 并行处理后汇总",
 			"  /schedule [list|add|remove] 定时任务（/schedule add 30m <prompt>）",
 			"  /worktree [list|add|remove|prune] git worktree 管理",
+			"  /init [--force]    生成 OPENTMD.md 项目指令草稿",
 			"  /webui [port|off]  启动内置 HTTP/Web UI；/browser [url|path] 打开浏览器",
 			"  /proxy [url|off]   设置 HTTP 代理；/openrouter [api_key] 一键切换 OpenRouter",
 			"  /upgrade [check]   检查/安装新版本；/logout 清除已保存的 API Key",
@@ -999,6 +1000,9 @@ func (m *Model) handleSlash(input string) (tea.Model, tea.Cmd) {
 			fmt.Sprintf("Provider: %s / %s", cfg.Default.Provider, cfg.Default.Model),
 			fmt.Sprintf("Workdir:  %s", m.agent.WorkDir()),
 			fmt.Sprintf("Session:  %s (%d 条消息)", sessID, msgCount),
+		}
+		if cfg.Sandbox.Enabled {
+			lines = append(lines, fmt.Sprintf("Sandbox:  已启用 (%s, 网络%s)", sandboxModeOrDefault(cfg.Sandbox.Mode), map[bool]string{true: "开", false: "关"}[cfg.Sandbox.Network]))
 		}
 		if m.agent.PlanMode() {
 			lines = append(lines, "Mode:     plan (read-only)")
@@ -1380,4 +1384,11 @@ func Run(ag *agent.Agent, trustOpts trust.Options) error {
 
 	_, err := p.Run()
 	return err
+}
+
+func sandboxModeOrDefault(mode string) string {
+	if mode == "" {
+		return "workspace-write"
+	}
+	return mode
 }

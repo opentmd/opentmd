@@ -78,6 +78,10 @@ func (r *Runtime) defaultMiddlewares() []ToolMiddleware {
 				if r.opts.OnApproval == nil {
 					return "", fmt.Errorf("permission required for %s: %s", call.Name, reason)
 				}
+				if r.hooks != nil {
+					msg := fmt.Sprintf("OpenTMD needs approval for %s: %s", call.Name, reason)
+					go r.hooks.RunNotification(context.Background(), "permission_prompt", msg)
+				}
 				decision := r.opts.OnApproval(permission.Request{
 					ID:     uuid.New().String(),
 					CallID: call.ID,
